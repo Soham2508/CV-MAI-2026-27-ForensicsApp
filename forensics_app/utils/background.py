@@ -50,7 +50,7 @@ def run_with_progress(
     keeps running, so the app keeps redrawing. Without a real Tk parent (for
     example in unit tests), the job runs directly in the calling thread.
     ``status``, if given, is polled on the main thread and its text shown under
-    the message (e.g. the current training epoch).
+    the message (e.g. the current training epoch or batch count).
     """
     if not isinstance(parent, tk.Misc):
         return job(*args, **kwargs)
