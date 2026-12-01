@@ -10,7 +10,7 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
-from skimage.feature import match_descriptors, plot_matched_features
+from skimage.feature import match_descriptors
 
 from forensics_app.core import ImageDocument
 
@@ -32,17 +32,7 @@ def extract_descriptors(
     n_scales: int = 3,
     sigma_min: float = 1.6,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Extract keypoints and descriptors from an image using ORB or SIFT.
-
-    Thin wrapper around :func:`local_features.detect_and_describe` (shared with
-    Descriptor extraction). ORB uses the library's default FAST threshold (0.08).
-
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray]
-        (keypoints, descriptors) where keypoints has shape (N, 2) with (row, col)
-        coordinates, and descriptors has shape (N, 256) for ORB or (N, 128) for SIFT.
-    """
+    """Extract keypoints and descriptors from an image using ORB or SIFT."""
     return detect_and_describe(
         image,
         method,
@@ -61,27 +51,7 @@ def match_image_descriptors(
     cross_check: bool = True,
     max_ratio: float = 0.8,
 ) -> np.ndarray:
-    """Find matches between two sets of descriptors of the same type.
-
-    Parameters
-    ----------
-    descriptors1 : np.ndarray
-        Descriptor matrix from the first image.
-    descriptors2 : np.ndarray
-        Descriptor matrix from the second image.
-    method : str
-        Method used ('ORB' for Hamming distance, 'SIFT' for Euclidean distance).
-    cross_check : bool
-        Whether to enforce symmetric bidirectional matching.
-    max_ratio : float
-        Lowe's distance ratio threshold between 1st and 2nd nearest neighbors.
-
-    Returns
-    -------
-    np.ndarray
-        Array of matches with shape (M, 2), mapping descriptor indices in
-        image 1 to descriptor indices in image 2.
-    """
+    """Find matches between two sets of descriptors of the same type."""
     if len(descriptors1) == 0 or len(descriptors2) == 0:
         return np.empty((0, 2), dtype=int)
 
@@ -116,34 +86,7 @@ def plot_matches(
     keypoint_color: str = "red",
     match_linewidth: float = 1.0,
 ) -> Image.Image:
-    """Plot matched features across two images on a clean plane in full colour.
-
-    Equalizes the visual display height of both images to prevent tiny crops
-    and eliminate black padding voids.
-
-    Parameters
-    ----------
-    image1 : PIL.Image.Image
-        Left image (in full colour).
-    image2 : PIL.Image.Image
-        Right image (in full colour).
-    keypoints1 : np.ndarray
-        (N, 2) array of (row, col) coordinates for left image keypoints.
-    keypoints2 : np.ndarray
-        (M, 2) array of (row, col) coordinates for right image keypoints.
-    matches : np.ndarray
-        (Q, 2) array of correspondence indices.
-    ax : plt.Axes | None
-        Optional existing matplotlib axis.
-    show : bool
-        Whether to display via plt.show().
-
-    Returns
-    -------
-    PIL.Image.Image
-        Rendered visualization of side-by-side images with keypoint matches in full colour.
-    """
-    # Normalize images to a matching display height to prevent tiny crops and black voids
+    """Plot matched features across two images on a clean plane in full colour."""
     target_height = min(1200, max(image1.height, image2.height))
     target_height = max(200, target_height)
 
@@ -190,7 +133,6 @@ def plot_matches(
     else:
         fig.subplots_adjust(left=0, right=1, bottom=0, top=1)
 
-    # Keypoints scatter: small red circles to highlight descriptors cleanly without clutter
     if len(kp1_scaled) > 0:
         ax.scatter(
             kp1_scaled[:, 1],
@@ -210,7 +152,6 @@ def plot_matches(
             linewidths=0.8,
         )
 
-    # Match lines
     rng = np.random.default_rng(seed=0)
     colors = [rng.random(3) for _ in range(len(matches))]
     for i, (idx0, idx1) in enumerate(matches):
@@ -235,11 +176,7 @@ def plot_matches(
 def ask_matching_parameters(
     parent: tk.Misc, initial_method: str = "ORB"
 ) -> dict[str, Any] | None:
-    """Display dialog to configure descriptor extraction and matching settings.
-
-    The extraction method (ORB or SIFT) is selected once for both images, while
-    individual parameters for each image can be configured independently.
-    """
+    """Display dialog to configure descriptor extraction and matching settings."""
     dialog = tk.Toplevel(parent)
     dialog.title("Image Matching Settings")
     dialog.transient(parent)
@@ -250,13 +187,11 @@ def ask_matching_parameters(
         value="SIFT" if initial_method.upper() == "SIFT" else "ORB"
     )
 
-    # First image params
     first_orb_n_var = tk.StringVar(value="500")
     first_sift_oct_var = tk.StringVar(value="8")
     first_sift_scale_var = tk.StringVar(value="3")
     first_sift_sigma_var = tk.StringVar(value="1.6")
 
-    # Second image params
     second_orb_n_var = tk.StringVar(value="500")
     second_sift_oct_var = tk.StringVar(value="8")
     second_sift_scale_var = tk.StringVar(value="3")
@@ -271,7 +206,6 @@ def ask_matching_parameters(
     main_container = ttk.Frame(dialog, padding=(12, 10))
     main_container.pack(fill="both", expand=True)
 
-    # Top method selector (applies to both images)
     method_frame = ttk.LabelFrame(
         main_container, text="Descriptor Method", padding=(10, 6)
     )
@@ -300,7 +234,6 @@ def ask_matching_parameters(
     ) -> ttk.LabelFrame:
         frame = ttk.LabelFrame(master, text=title, padding=(10, 8))
 
-        # ORB field
         orb_lbl = ttk.Label(frame, text="Max descriptors / keypoints:")
         orb_lbl.grid(row=0, column=0, sticky="w", pady=4)
         orb_spin = ttk.Spinbox(
@@ -314,7 +247,6 @@ def ask_matching_parameters(
         orb_spin.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=4)
         widgets_dict["ORB"].extend([orb_lbl, orb_spin])
 
-        # SIFT fields
         sift_oct_lbl = ttk.Label(frame, text="Max octaves:")
         sift_oct_lbl.grid(row=1, column=0, sticky="w", pady=4)
         sift_oct_spin = ttk.Spinbox(
@@ -404,10 +336,8 @@ def ask_matching_parameters(
     )
     second_frame.grid(row=1, column=1, padx=(6, 0), sticky="nsew")
 
-    # Initial state
     _update_visibility(method_var.get())
 
-    # Matching options
     match_frame = ttk.LabelFrame(
         main_container, text="Matching Settings", padding=(10, 8)
     )
@@ -554,11 +484,9 @@ class ImageMatchingTool(ForensicsTool):
         cross_check = parameters.get("cross_check", True)
         max_ratio = parameters.get("max_ratio", 0.8)
 
-        # Extract descriptors using the same method for both images
         keypoints1, descriptors1 = extract_descriptors(image1, method, **left_settings)
         keypoints2, descriptors2 = extract_descriptors(image2, method, **right_settings)
 
-        # Match descriptors
         matches = match_image_descriptors(
             descriptors1,
             descriptors2,
@@ -567,7 +495,6 @@ class ImageMatchingTool(ForensicsTool):
             max_ratio=max_ratio,
         )
 
-        # Plot matches in full colour on a clean plane with small red circles
         output_image = plot_matches(
             image1,
             image2,

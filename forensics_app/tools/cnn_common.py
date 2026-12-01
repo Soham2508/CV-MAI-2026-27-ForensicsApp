@@ -1,10 +1,4 @@
-"""Shared PyTorch CNN architectures, GPU device helpers, datasets, and model passports.
-
-Supports local NVIDIA CUDA GPU acceleration as well as CPU execution for:
-  - Set 8.1: Training classification CNNs (from scratch & transfer learning)
-  - Set 8.2: Loading pretrained models, viewing passports, and classifying images
-  - Set 8.3: Extracting deep feature vectors and 2D projection (t-SNE / UMAP)
-"""
+"""Shared CNN architectures, device helpers, datasets and model passports."""
 
 from __future__ import annotations
 
@@ -716,7 +710,6 @@ def prepare_cnn_dataset(
             },
         }
 
-    # Image Folder Dataset (reusing codebook_construction dataset loader)
     loaded = load_visual_words_dataset(
         dataset_dir,
         test_size=float(test_size),
@@ -849,7 +842,6 @@ def load_cnn_bundle(
     num_classes = int(arch.get("num_classes") or len(class_names))
     input_size = int(prep.get("input_size", [32, 32])[0])
 
-    # Never hit the network when reconstructing a saved model whose weights are on disk.
     model = build_cnn_model(
         str(arch["arch_key"]),
         num_classes,

@@ -1,10 +1,4 @@
-"""Tool 1 — Viola-Jones (Haar + AdaBoost) Cascade Trainer.
-
-Implements integral images, correctly threshold-optimised Haar decision stumps,
-discrete AdaBoost, stage-wise cascade training, full-cascade patch evaluation,
-and custom XML/JSON persistence. The XML is a ForensicsApp format, not OpenCV's
-native CascadeClassifier XML format.
-"""
+"""Tool 1 — Viola-Jones (Haar + AdaBoost) Cascade Trainer."""
 
 from __future__ import annotations
 
@@ -33,7 +27,6 @@ from .base import ForensicsTool, ToolResult
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".pgm"}
 DEFAULT_CASCADE_DIR = MODELS_DIR / "viola_jones"
 DEFAULT_CASCADE_XML = DEFAULT_CASCADE_DIR / "cascade.xml"
-# Feature columns processed at a time when searching for AdaBoost stumps.
 LEARN_FEATURE_CHUNK = 2048
 
 
@@ -70,11 +63,7 @@ NAME_TO_FEATURE_TYPE: dict[str, tuple[int, int]] = {
 
 
 def compute_integral_image(img_arr: np.ndarray) -> np.ndarray:
-    """Calculate the integral image based on the original 2D image data.
-
-    Includes an additional first row and first column of zeros, matching
-    Exercise #1 in the reference notebook.
-    """
+    """Calculate the integral image based on the original 2D image data."""
     arr = np.asarray(img_arr, dtype=np.float64)
     if arr.ndim != 2:
         raise ValueError("compute_integral_image expects a 2D array.")
@@ -91,10 +80,7 @@ def sum_region(
     top_left: tuple[int, int] | list[int],
     bottom_right: tuple[int, int] | list[int],
 ) -> float:
-    """Compute the sum of pixel intensities within a rectangle using the integral image.
-
-    Matches Exercise #2 in the reference notebook.
-    """
+    """Sum pixel intensities in a rectangle using the integral image."""
     a = integral_img_arr[top_left[0], top_left[1]]
     b = integral_img_arr[top_left[0], bottom_right[1]]
     c = integral_img_arr[bottom_right[0], top_left[1]]
@@ -103,19 +89,13 @@ def sum_region(
 
 
 def _normalize_patch(image_arr: np.ndarray) -> np.ndarray:
-    """Convert grayscale pixels to a stable [0, 1] floating representation.
-
-    Do not divide each patch by its own maximum: that makes the feature scale
-    depend on a single bright pixel and can amplify noise in dark patches.
-    """
+    """Convert grayscale pixels to a stable [0, 1] floating representation."""
     source = np.asarray(image_arr)
     arr = source.astype(np.float32)
     if arr.ndim != 2:
         raise ValueError("Expected a two-dimensional grayscale image.")
     if arr.size == 0:
         raise ValueError("Cannot normalise an empty image.")
-    # Decide the scale from the data type, not the values: a very dark 8-bit
-    # frame whose brightest pixel is 1 must still be divided by 255.
     if np.issubdtype(source.dtype, np.integer) or float(np.nanmax(arr)) > 1.0:
         arr = arr / 255.0
     return np.clip(arr, 0.0, 1.0)
@@ -133,13 +113,7 @@ def load_integral_images(
     max_samples: int | None = None,
     random_seed: int = 42,
 ) -> list[np.ndarray]:
-    """Load cropped face/non-face patches and return their integral images.
-
-    ``window_size`` is (width, height). When provided, every patch is resized
-    to the same detector window. Files are shuffled deterministically so that
-    a sample limit does not systematically select the alphabetically first
-    images.
-    """
+    """Load cropped face/non-face patches and return their integral images."""
     folder = resolve_path(path)
     if not folder.exists() or not folder.is_dir():
         raise ValueError(f"Image directory does not exist: {folder}")
@@ -169,12 +143,7 @@ def load_integral_images(
 
 
 class HaarLikeFeature:
-    """One Haar-like feature used as an AdaBoost decision stump.
-
-    ``polarity=+1`` predicts face for score >= threshold.
-    ``polarity=-1`` predicts face for score < threshold.
-    ``weight`` is the AdaBoost coefficient (alpha).
-    """
+    """One Haar-like feature used as an AdaBoost decision stump."""
 
     def __init__(
         self,
@@ -189,7 +158,7 @@ class HaarLikeFeature:
         if polarity not in (-1, 1):
             raise ValueError("polarity must be -1 or +1")
         self.type = tuple(feature_type)
-        self.top_left = (int(position[0]), int(position[1]))  # row, column
+        self.top_left = (int(position[0]), int(position[1]))
         self.width = int(width)
         self.height = int(height)
         self.bottom_right = (
@@ -311,11 +280,7 @@ def _create_features(
     max_features: int = 3000,
     random_seed: int = 42,
 ) -> list[HaarLikeFeature]:
-    """Generate valid Haar rectangles and cap their number reproducibly.
-
-    Width/height maxima are inclusive. Polarity is learned by AdaBoost, so each
-    geometric feature is generated once (not duplicated for both polarities).
-    """
+    """Generate valid Haar rectangles and cap their number reproducibly."""
     mode = feature_mode.upper()
     if mode not in {"BASIC", "CORE", "ALL"}:
         raise ValueError("feature_mode must be BASIC, CORE or ALL")
@@ -326,10 +291,6 @@ def _create_features(
     max_fw = min(int(max_feature_width), img_width)
     max_fh = min(int(max_feature_height), img_height)
 
-    # Enumerate (type, width, height) groups in the same nested order as a
-    # full listing; each group has one feature per top-left position, row by
-    # row. Only the sampled indices are turned into objects, so the defaults
-    # build 3,000 features instead of all ~48,000 candidates.
     groups: list[tuple[tuple[int, int], int, int, int]] = []
     for ftype in active_types:
         unit_w, unit_h = ftype
@@ -382,12 +343,7 @@ def learn(
     weight_trimming_rate: float = 1.0,
     random_seed: int = 42,
 ) -> list[HaarLikeFeature]:
-    """Train discrete-AdaBoost decision stumps over Haar feature responses.
-
-    Each weak learner optimises both its threshold and polarity by weighted
-    classification error. The feature responses are computed once and sorted
-    once, then the sample distribution is updated between boosting rounds.
-    """
+    """Train discrete-AdaBoost decision stumps over Haar feature responses."""
     if not positive_iis or not negative_iis:
         raise ValueError("Both positive and negative integral-image sets are required.")
     if not 0.0 < weight_trimming_rate <= 1.0:
@@ -409,7 +365,6 @@ def learn(
         max_features=max_features,
         random_seed=random_seed,
     )
-    # Matrix shape: samples x candidate features. float32 keeps memory moderate.
     scores = np.empty((all_ii.shape[0], len(features)), dtype=np.float32)
     for j, feature in enumerate(features):
         scores[:, j] = feature.get_score_batch(all_ii)
@@ -427,18 +382,12 @@ def learn(
         else min(int(num_classifiers), len(features))
     )
 
-    # Feature order is reusable across boosting iterations.
     order = np.argsort(scores, axis=0, kind="mergesort")
     sorted_scores = np.take_along_axis(scores, order, axis=0)
     learners: list[HaarLikeFeature] = []
     unavailable = np.zeros(len(features), dtype=bool)
     eps = 1e-10
     n_features = len(features)
-    # Error tables are (samples + 1) x features float64 arrays; building them
-    # for all features at once needs several GB at 50,000 features. Columns
-    # are independent, so they are processed in chunks with the same result.
-    # Each chunk's sample order, sorted labels and valid split points never
-    # change between boosting rounds, so they are prepared once, contiguously.
     chunks: list[tuple[int, np.ndarray, np.ndarray, np.ndarray]] = []
     for start in range(0, n_features, LEARN_FEATURE_CHUNK):
         cols = slice(start, min(start + LEARN_FEATURE_CHUNK, n_features))
@@ -466,9 +415,6 @@ def learn(
                     keep[class_idx[np.argmax(active_weights[class_idx])]] = True
             active_weights *= keep
         active_weights /= max(active_weights.sum(), eps)
-        # Best (error, split, feature) for each polarity; ties go to the
-        # smallest split, then the smallest feature, exactly like an argmin
-        # over the full (split, feature) table in row-major order.
         best_right = (np.inf, 0, 0)
         best_left = (np.inf, 0, 0)
         for start, order_c, labels_c, invalid_c in chunks:
@@ -506,7 +452,7 @@ def learn(
             polarity = -1
 
         if not np.isfinite(error) or error >= 0.5 - 1e-12:
-            break  # No remaining weak learner is better than random guessing.
+            break
 
         column = sorted_scores[:, feature_idx]
         if split == 0:
@@ -534,7 +480,7 @@ def learn(
         unavailable[feature_idx] = True
 
         if error <= eps:
-            break  # Perfect stump on this training sample; further rounds add no value.
+            break
 
     if not learners:
         raise RuntimeError(
@@ -573,11 +519,7 @@ def ensemble_vote_all_t(
 def _vote_matrix(
     classifiers: list[HaarLikeFeature], ii_stack: np.ndarray
 ) -> np.ndarray:
-    """Weighted votes (alpha * ±1) with one row per sample, one column per stump.
-
-    Each entry equals ``clf.get_vote(ii)``; a running sum along a row gives
-    the same totals as summing ``get_vote`` one classifier at a time.
-    """
+    """Weighted votes (alpha * ±1) with one row per sample, one column per stump."""
     votes = np.empty((ii_stack.shape[0], len(classifiers)), dtype=np.float64)
     for j, clf in enumerate(classifiers):
         votes[:, j] = clf.weight * clf.predict_from_score(clf.get_score_batch(ii_stack))
@@ -598,11 +540,7 @@ def _strong_scores(
 def _cascade_passes(
     model: "ViolaJonesCascadeModel", int_imgs: list[np.ndarray]
 ) -> np.ndarray:
-    """Boolean per integral image: does it pass every cascade stage?
-
-    Same decisions as ``model.evaluate_window`` for each image, computed for
-    all images at once stage by stage (rejected images skip later stages).
-    """
+    """Boolean per integral image: does it pass every cascade stage?"""
     passed = np.zeros(len(int_imgs), dtype=bool)
     if not int_imgs or not model.stages:
         return passed
@@ -645,8 +583,6 @@ def evaluate_thresholds(
     total_pos_test = max(1, len(ii_faces_testing)) if ii_faces_testing else 0
     total_neg_test = max(1, len(ii_non_faces_testing)) if ii_non_faces_testing else 0
 
-    # Each image's strong-classifier score is computed once; a threshold only
-    # changes the comparison (same decisions as ensemble_vote_t).
     pos_train = _strong_scores(ii_faces_training, classifiers)
     neg_train = _strong_scores(ii_non_faces_training, classifiers)
     pos_test = _strong_scores(ii_faces_testing, classifiers)
@@ -858,12 +794,7 @@ class ViolaJonesCascadeModel:
 def parse_annotations_file(
     annotations_path: str | Path, base_dir: str | Path | None = None
 ) -> list[tuple[Path, list[tuple[int, int, int, int]]]]:
-    """Parse an OpenCV-style positive annotations file.
-
-    Supports both:
-    - ``img_rel_path num_objs x1 y1 w1 h1 ...``
-    - ``img_rel_path x1 y1 w1 h1``
-    """
+    """Parse an OpenCV-style positive annotations file."""
     ann_file = Path(annotations_path)
     if not ann_file.exists():
         raise FileNotFoundError(f"Annotation file not found: {ann_file}")
@@ -959,12 +890,7 @@ def generate_positive_samples(
     *,
     random_seed: int = 42,
 ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    """Extract annotated face regions (or already-cropped face images).
-
-    For WIDER FACE, provide its converted bounding-box annotation file.
-    Without annotations, every image in ``positive_dir`` is assumed to be a
-    single face crop (appropriate for an LFW-style cropped-face folder).
-    """
+    """Extract annotated face regions (or already-cropped face images)."""
     pos_folder = Path(positive_dir)
     rng = np.random.default_rng(random_seed)
     candidates: list[tuple[Path, tuple[int, int, int, int] | None]] = []
@@ -1008,8 +934,6 @@ def generate_positive_samples(
                     gray = gray.crop((x, y, x + w, y + h))
                 if gray.width == 0 or gray.height == 0:
                     continue
-                # The coursework/reference notebook uses direct resizing to a
-                # fixed PCA/feature window; preserve that convention here.
                 gray = gray.resize((target_w, target_h), Image.Resampling.BILINEAR)
                 arr = np.asarray(gray, dtype=np.uint8)
         except (OSError, ValueError):
@@ -1020,7 +944,6 @@ def generate_positive_samples(
     if vec_output_path and patches:
         vec_path = Path(vec_output_path)
         vec_path.parent.mkdir(parents=True, exist_ok=True)
-        # This is a NumPy patch archive, not OpenCV's binary .vec format.
         np.save(vec_path, np.stack(patches, axis=0))
     return patches, integral_images
 
@@ -1033,12 +956,7 @@ def generate_negative_samples(
     random_seed: int = 42,
     patches_per_image: int | None = None,
 ) -> tuple[list[np.ndarray], list[np.ndarray]]:
-    """Draw diverse random non-face windows from background images.
-
-    Negative directories should contain background-only images. The sampler
-    randomises image order and crop locations; it does not assume that a
-    single image's top-left non-overlapping tiles represent the whole set.
-    """
+    """Draw diverse random non-face windows from background images."""
     neg_folder = Path(negative_dir)
     files = [
         p
@@ -1063,8 +981,6 @@ def generate_negative_samples(
     if not usable_files:
         raise ValueError("None of the negative images could be decoded.")
 
-    # Round-robin allocation across background images improves diversity while
-    # streaming from disk instead of keeping an entire image collection in RAM.
     per_image = patches_per_image or max(
         1, int(np.ceil(max_samples / len(usable_files)))
     )
@@ -1114,7 +1030,6 @@ def create_synthetic_face_nonface_dataset(
         folder.mkdir(parents=True, exist_ok=True)
 
     astro = Image.fromarray(skimage_data.astronaut()).convert("L")
-    # Face region in astronaut is approximately (178, 62, 268, 175)
     face_crop = astro.crop((178, 62, 268, 175)).resize(
         window_size, Image.Resampling.BILINEAR
     )
@@ -1209,23 +1124,9 @@ def train_viola_jones_cascade(
     max_features: int = 3000,
     random_seed: int = 42,
 ) -> dict[str, Any]:
-    """Train a custom multi-stage Haar + discrete-AdaBoost cascade.
-
-    Stages are trained sequentially on positive and negative training windows
-    that survive all previous stages. The requested hit rate is used to set each
-    stage threshold; the trainer chooses the shortest weak-classifier prefix
-    meeting the false-alarm target, or reports when the weak-learner budget is
-    insufficient. Negative patches are randomly sampled from the supplied
-    background images; full-image hard-negative mining is not performed here.
-
-    This is a ForensicsApp-specific model format (XML + JSON), not an OpenCV
-    ``CascadeClassifier`` XML or ONNX model. Inference must use the matching
-    custom detector implementation.
-    """
+    """Train a custom multi-stage Haar + discrete-AdaBoost cascade."""
     t_start = time.perf_counter()
     logs: list[str] = []
-    # Resolve every user-supplied path against the project folder, so the
-    # result does not depend on where the app was started.
     positive_dir = resolve_path(positive_dir)
     negative_dir = resolve_path(negative_dir)
     annotations_path = resolve_path(annotations_path) if annotations_path else None
@@ -1275,7 +1176,6 @@ def train_viola_jones_cascade(
     out_dir.mkdir(parents=True, exist_ok=True)
     patch_archive = out_dir / "positive_patches.npy"
 
-    # Prepare positive and negative windows with reproducible seed.
     pos_patches, pos_iis = generate_positive_samples(
         positive_dir,
         annotations_path,
@@ -1310,7 +1210,6 @@ def train_viola_jones_cascade(
             f"but only {len(neg_iis)} could be sampled."
         )
 
-    # The maximum feature dimensions must fit inside the fixed training window.
     min_fw = max(2, min(int(min_feature_width), window_width - 1))
     min_fh = max(2, min(int(min_feature_height), window_height - 1))
     max_fw = max(min_fw, min(int(max_feature_width), window_width))
@@ -1350,14 +1249,10 @@ def train_viola_jones_cascade(
             random_seed=random_seed + stage_idx,
         )
 
-        # Select the shortest prefix meeting the requested false-alarm target,
-        # while setting its threshold to retain at least min_hit_rate positives.
         chosen: tuple[list[HaarLikeFeature], float, float, float] | None = None
         prefix_candidates: list[
             tuple[float, int, list[HaarLikeFeature], float, float]
         ] = []
-        # Running sums of the vote matrix give every prefix's stage score at
-        # once (column k-1 = score with the first k weak classifiers).
         pos_prefix_scores = np.cumsum(
             _vote_matrix(learners, np.stack(active_pos)), axis=1
         )
@@ -1377,8 +1272,6 @@ def train_viola_jones_cascade(
                 chosen = (prefix, threshold, achieved_hit, fa_rate)
                 break
         if chosen is None:
-            # The max weak-learner budget was insufficient. Retain the prefix
-            # with the lowest observed false-alarm rate, not a bogus threshold.
             best = min(prefix_candidates, key=lambda item: (item[0], item[1]))
             chosen = (best[2], best[3], best[4], best[0])
             logs.append(
@@ -1397,8 +1290,6 @@ def train_viola_jones_cascade(
         )
         stages.append(stage)
 
-        # Carry forward only windows that pass this stage. This is essential
-        # for training later cascade stages on the hard examples that survive.
         pos_scores = pos_prefix_scores[:, len(stage_classifiers) - 1]
         neg_scores = neg_prefix_scores[:, len(stage_classifiers) - 1]
         next_pos = [
@@ -1458,7 +1349,6 @@ def train_viola_jones_cascade(
         },
     )
 
-    # Full cascade evaluation, not a flat vote across all weak classifiers.
     train_metrics = evaluate_cascade(model, pos_iis, neg_iis)
     pos_test_iis = (
         load_integral_images(
@@ -1486,8 +1376,6 @@ def train_viola_jones_cascade(
         else None
     )
 
-    # Keep the reference-notebook threshold sweep as a diagnostic for the
-    # flattened strong classifier, but report cascade metrics separately.
     threshold_eval = evaluate_thresholds(
         pos_iis,
         neg_iis,
@@ -1598,11 +1486,9 @@ def render_viola_jones_training_summary(
     threshold_eval: dict[str, Any],
 ) -> Image.Image:
     """Render training summary figure (Integral images + Haar features + chart)."""
-    # An off-screen Figure (not pyplot), so this can run in a worker thread.
     fig = Figure(figsize=(12, 7.5), dpi=100)
     gs = fig.add_gridspec(2, 4, height_ratios=[1.0, 1.25], hspace=0.38, wspace=0.3)
 
-    # Top row: Sample Face, Integral Image, Non-Face, Top Haar Feature Overlay
     ax_pos = fig.add_subplot(gs[0, 0])
     ax_pos.imshow(pos_patches[0], cmap="gray")
     ax_pos.set_title("Sample Face Patch", fontsize=10)
@@ -1640,7 +1526,6 @@ def render_viola_jones_training_summary(
     ax_haar.set_title("Top Selected Haar Features", fontsize=10)
     ax_haar.axis("off")
 
-    # Bottom row: Threshold evaluation bar plot (matching Exercise #8 in notebook)
     ax_bar = fig.add_subplot(gs[1, :])
     thresholds = np.asarray(threshold_eval["thresholds"], dtype=np.float64)
     width = 0.02
@@ -1713,7 +1598,6 @@ def ask_viola_jones_training_parameters(
     num_pos_var = tk.StringVar(value="500")
     num_neg_var = tk.StringVar(value="1000")
 
-    # Advanced Cascade Parameters (Plan Section 2.B)
     num_stages_var = tk.StringVar(value="5")
     boost_type_var = tk.StringVar(value="DISCRETE")
     min_hit_rate_var = tk.StringVar(value="0.95")
@@ -1732,7 +1616,6 @@ def ask_viola_jones_training_parameters(
     main_frame = ttk.Frame(dialog, padding=12)
     main_frame.pack(fill="both", expand=True)
 
-    # A. Inputs and dataset configuration
     ds_frame = ttk.LabelFrame(
         main_frame, text="A. Inputs & Dataset Configuration", padding=10
     )
@@ -1875,7 +1758,6 @@ def ask_viola_jones_training_parameters(
             row=0, column=col * 2 + 1, padx=(0, 10)
         )
 
-    # B. Cascade training parameters
     adv_frame = ttk.LabelFrame(
         main_frame, text="B. Advanced Cascade Training Parameters", padding=10
     )
@@ -2133,8 +2015,6 @@ class ViolaJonesTrainerTool(ForensicsTool):
             if parameters is None:
                 return None
 
-        # Training can take minutes: run it off the UI thread with a progress
-        # window (it runs directly when there is no real window, e.g. in tests).
         training_out = run_with_progress(
             parent,
             "Viola-Jones Trainer",

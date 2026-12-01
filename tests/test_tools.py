@@ -413,7 +413,7 @@ class ToolTests(unittest.TestCase):
         """Test that the GrayscaleTool returns a new image and does not change the document's current image."""
         document = ImageDocument()
         document.current = Image.new("RGB", (4, 3), "red")
-        result = GrayscaleTool().run(None, document)  # parent is unused by this tool
+        result = GrayscaleTool().run(None, document)
         self.assertEqual(result.image.mode, "L")
         self.assertEqual(document.current.mode, "RGB")
 

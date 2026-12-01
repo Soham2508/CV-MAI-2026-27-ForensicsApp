@@ -18,7 +18,7 @@ class GrayscaleTool(ForensicsTool):
     description = "Convert the working image to an 8-bit grayscale image."
 
     def run(self, parent: tk.Misc, document: ImageDocument) -> ToolResult:
-        assert document.current is not None  # guarded by the main window
+        assert document.current is not None
         output = ImageOps.grayscale(document.current)
         return ToolResult(
             image=output,

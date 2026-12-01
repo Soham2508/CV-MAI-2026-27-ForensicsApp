@@ -48,7 +48,7 @@ class ChannelSplitTool(ForensicsTool):
     menu_options = CHANNEL_OPTIONS
 
     def run(self, parent: tk.Misc, document: ImageDocument) -> ToolResult | None:
-        assert document.current is not None  # guarded by the main window
+        assert document.current is not None
         return self._split_selected(document, "All three")
 
     def run_action(

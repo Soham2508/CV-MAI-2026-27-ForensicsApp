@@ -1,16 +1,4 @@
-"""Set 11.1 — Segmentation using a U-Net (TrayDataset).
-
-One sidebar tool with two tasks:
-
-* **Segment the open image** with a saved model: original image, segmentation
-  mask and the mask overlaid on the image, plus the ground truth and its Dice
-  when the image comes from the dataset (``XTest/a.jpg`` → ``yTest/a.png``).
-* **Train a new model** on TrayDataset (binary food vs. not food, or all 43
-  classes) and save it under ``models/unet/``.
-
-The network, training and metrics are in ``unet_common`` (shared with
-``notebooks/train_unet.ipynb``).
-"""
+"""Set 11.1 — Segmentation using a U-Net (TrayDataset)."""
 
 from __future__ import annotations
 
@@ -76,11 +64,6 @@ def source_image(document: ImageDocument) -> tuple[Image.Image, bool]:
     return current, False
 
 
-# ---------------------------------------------------------------------------
-# Segmentation figure
-# ---------------------------------------------------------------------------
-
-
 def _show_labels(ax: Any, labels: np.ndarray, vmax: int, title: str) -> None:
     ax.imshow(labels, cmap="viridis", vmin=0, vmax=vmax, interpolation="nearest")
     ax.set_title(title, fontsize=10)
@@ -126,8 +109,7 @@ def render_segmentation(
     scores: dict[str, float] | None = None,
     summary: list[tuple[str, float]] | None = None,
 ) -> Image.Image:
-    """Original image, (ground truth,) segmentation mask and overlay, as on the
-    slide, with a legend of the classes found."""
+    """Plot image, ground truth, mask and overlay with a class legend."""
     rgb = image if image.mode == "RGB" else image.convert("RGB")
     names = passport["class_names"]
     name_to_idx = {name: i for i, name in enumerate(names)}
@@ -254,11 +236,6 @@ def _segment_job(
     return figure, details, summary + "."
 
 
-# ---------------------------------------------------------------------------
-# Training figure
-# ---------------------------------------------------------------------------
-
-
 def render_training(run: uc.TrainingRun, device: str, samples: int = 3) -> Image.Image:
     """Training curves and a few test predictions next to their ground truth."""
     passport = run.passport
@@ -357,11 +334,6 @@ def _train_job(
     report("Drawing the results…")
     figure = render_training(run, run.passport["training"]["device"])
     return run, folder, figure
-
-
-# ---------------------------------------------------------------------------
-# Dialogs
-# ---------------------------------------------------------------------------
 
 
 def _modal(parent: tk.Misc, title: str) -> tk.Toplevel:
@@ -683,17 +655,12 @@ def ask_train_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     return result
 
 
-# ---------------------------------------------------------------------------
-# Tool
-# ---------------------------------------------------------------------------
-
-
 class UNetSegmentationTool(ForensicsTool):
     """Segment the open image with a saved U-Net, or train and save a new one."""
 
     tool_id = "unet_segmentation"
     title = "UNet Segmentation"
-    category = "Deep Learning"
+    category = "Segmentation"
     description = (
         "Semantic segmentation of meal trays with a U-Net: segment the open "
         "image (mask and overlay, Dice against the ground truth when known) "

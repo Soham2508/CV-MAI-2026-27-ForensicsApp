@@ -24,7 +24,7 @@ try:
         fake_clip,
         solid,
     )
-except ImportError:  # run from the project folder as tests.test_clip_zero_shot
+except ImportError:
     from tests.clip_fakes import (
         BLUE,
         RED,
@@ -185,7 +185,6 @@ class LoadingTests(unittest.TestCase):
 
             cc.load_clip("org/a", "cpu")
             cc.load_clip("org/b", "cpu")
-            # Touch org/a so org/b becomes least recently used.
             cc.load_clip("org/a", "cpu")
             cc.load_clip("org/c", "cpu")
 
@@ -250,8 +249,7 @@ class ClassifyTests(unittest.TestCase):
                 "ensemble of 2 templates",
             ],
         )
-        self.assertEqual(model.images_embedded, 1)  # the image is embedded once
-        # Single-pass text encoding: 2 classes x 2 templates = 4 prompts (not 8).
+        self.assertEqual(model.images_embedded, 1)
         self.assertEqual(len(model.texts), 4)
         single = cz.compare_templates(
             model, processor, self.image, ["cat", "owl"], ["{}"]
@@ -308,6 +306,7 @@ class ToolTests(unittest.TestCase):
     def test_tool_is_registered(self) -> None:
         ids = [tool.tool_id for tool in build_tool_registry().all()]
         self.assertIn(cz.ClipZeroShotTool.tool_id, ids)
+        self.assertEqual(cz.ClipZeroShotTool.category, "Vision-Language")
 
     def test_classify_returns_chart_and_ranked_details(self) -> None:
         document = document_with(solid(RED, (40, 30)))

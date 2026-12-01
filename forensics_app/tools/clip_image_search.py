@@ -1,10 +1,4 @@
-"""Set 10 extra — CLIP text-to-image search in a folder.
-
-Images and text live in the same CLIP space, so a folder of images can be
-ranked by a text query ("something you drink in the morning"). Folder
-embeddings are kept in memory per model, so repeated searches in the same
-folder only embed the query.
-"""
+"""Set 10 extra — CLIP text-to-image search in a folder."""
 
 from __future__ import annotations
 
@@ -156,11 +150,6 @@ def search_details(
     return details
 
 
-# ---------------------------------------------------------------------------
-# Dialog
-# ---------------------------------------------------------------------------
-
-
 def ask_search_parameters(
     parent: tk.Misc, start_folder: Path | None
 ) -> dict[str, Any] | None:
@@ -254,11 +243,6 @@ def ask_search_parameters(
     dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
     parent.wait_window(dialog)
     return result
-
-
-# ---------------------------------------------------------------------------
-# Tool
-# ---------------------------------------------------------------------------
 
 
 def _search_job(

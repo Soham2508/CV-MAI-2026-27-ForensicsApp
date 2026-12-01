@@ -1,15 +1,4 @@
-"""Set 7.3 — Image Classification (Bag of Visual Words Stage 3).
-
-Provides both:
-  A. Classifier Training on visual-word histograms (Linear SVM, RBF SVM, K-NN,
-     Random Forest) with probability estimation/calibration, evaluation metrics,
-     and persistence (``classifier.joblib``, ``classifier_config.json``).
-  B. Interactive Classification / Inference on a new test image: extracts local
-     descriptors, builds and visualises the K-dimensional visual-word histogram
-     (from 7.2), and upon clicking "Classify" runs the trained classifier and
-     displays the top probability ``p(class) = ...`` along with the full class
-     probability distribution (as text in the dialog, as a figure in the result).
-"""
+"""Set 7.3 — Image Classification (Bag of Visual Words Stage 3)."""
 
 from __future__ import annotations
 
@@ -56,9 +45,7 @@ from .hog_person_detection import IMAGE_TYPES
 
 
 class _SoftmaxDecisionWrapper:
-    """Fallback probability wrapper around an estimator with ``decision_function``
-    when sample counts per class are too small for cross-validated calibration.
-    """
+    """Probability wrapper over ``decision_function`` when calibration is not possible."""
 
     def __init__(self, estimator: Any) -> None:
         self.estimator = estimator
@@ -70,7 +57,6 @@ class _SoftmaxDecisionWrapper:
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         scores = np.asarray(self.estimator.decision_function(X), dtype=np.float64)
         if scores.ndim == 1:
-            # Binary case: shape (N,) -> (N, 2)
             probs_pos = 1.0 / (1.0 + np.exp(-np.clip(scores, -30.0, 30.0)))
             return np.column_stack([1.0 - probs_pos, probs_pos])
         shifted = scores - np.max(scores, axis=1, keepdims=True)
@@ -279,11 +265,7 @@ def load_classifier(
     *,
     expected_codebook_id: str | None = None,
 ) -> dict[str, Any]:
-    """Load a persisted classifier and verify compatibility with the codebook.
-
-    With ``expected_codebook_id``, a classifier saved without a codebook ID is
-    rejected too, since there is no way to tell which codebook it belongs to.
-    """
+    """Load a persisted classifier and verify compatibility with the codebook."""
     target = resolve_record_path(model_path_or_dir)
     if target.is_file():
         if target.suffix == ".joblib":
@@ -326,13 +308,7 @@ def classify_image(
     *,
     render: bool = True,
 ) -> dict[str, Any]:
-    """Classify a single image using the codebook and trained classifier (Set 7.3).
-
-    Extracts descriptors with the codebook's locked extractor, builds the visual-word
-    histogram with the classifier's normalisation, runs ``predict_proba``, and returns
-    the top predicted class, top probability ``p(class)``, full class probability list,
-    and (when ``render`` is true) the rendered classification figure.
-    """
+    """Classify a single image using the codebook and trained classifier (Set 7.3)."""
     t0 = time.perf_counter()
     cfg = classifier_bundle["config"]
     cb_meta = codebook_bundle["metadata"]
@@ -419,11 +395,7 @@ def load_or_build_histograms(
     sigma: float | None = None,
     k_nearest: int | None = None,
 ) -> dict[str, Any]:
-    """Return the codebook's histogram matrices with the requested normalisation and assignment.
-
-    Saved matrices are reused only when they come from this codebook and match
-    both normalisation and assignment strategy; otherwise they are rebuilt (and saved).
-    """
+    """Return the codebook's histograms with the requested normalisation."""
     try:
         return load_histogram_dataset(
             codebook_bundle["model_dir"],
@@ -445,11 +417,7 @@ def train_and_save_classifier(
     codebook_bundle: dict[str, Any],
     settings: dict[str, Any],
 ) -> dict[str, Any]:
-    """Train a classifier on the codebook's histograms and save it next to it.
-
-    ``settings`` holds the dialog/tool parameters. Runs in a worker thread
-    behind ``run_with_progress`` (no Tkinter access).
-    """
+    """Train a classifier on the codebook's histograms and save it next to it."""
     norm_mode = canonical_normalization(str(settings.get("normalization", "l1")))
     assign_mode = str(settings.get("assignment", "hard")).strip().lower()
     sigma = settings.get("sigma")
@@ -503,9 +471,7 @@ def render_classification_visualization(
     visual_word_patches: np.ndarray | None = None,
     classifier_config: dict[str, Any] | None = None,
 ) -> Image.Image:
-    """Render Set 7.3 figure: Query Image with ``p(class) = ...``, Histogram,
-    and Class Probability Distribution.
-    """
+    """Render the query image, its histogram and the class probabilities."""
     rgb_img = classification_result["input_image"]
     prob_label = classification_result["probability_label"]
     hist_res = classification_result["histogram_result"]
@@ -533,7 +499,6 @@ def render_classification_visualization(
         hspace=0.36,
     )
 
-    # Top-left: Input image with prominent Set 7.3 title `p(kangaroo) = 0.64`
     ax_query = fig.add_subplot(gs[0, 0])
     ax_query.imshow(rgb_img)
     ax_query.set_title(
@@ -545,7 +510,6 @@ def render_classification_visualization(
         spine.set_edgecolor("#744210")
         spine.set_linewidth(2.0)
 
-    # Top-right: Keypoints + Histogram of visual words (from 7.2)
     top_right_gs = gs[0, 1].subgridspec(1, 2, width_ratios=[0.85, 1.35], wspace=0.22)
     ax_kp = fig.add_subplot(top_right_gs[0, 0])
     ax_hist = fig.add_subplot(top_right_gs[0, 1])
@@ -558,7 +522,6 @@ def render_classification_visualization(
         show_assignments=True,
     )
 
-    # Bottom-left: Class Probability Distribution horizontal bar chart
     ax_probs = fig.add_subplot(gs[1, 0])
     c_names = [item["class_name"] for item in class_probs][::-1]
     c_vals = [item["probability"] * 100.0 for item in class_probs][::-1]
@@ -584,7 +547,6 @@ def render_classification_visualization(
             fontweight="bold",
         )
 
-    # Bottom-right: Classifier Summary & Confusion Matrix (if available)
     ax_info = fig.add_subplot(gs[1, 1])
     conf_mat = classifier_config.get("confusion_matrix") if classifier_config else None
     all_classes = classifier_config.get("class_names", []) if classifier_config else []
@@ -650,7 +612,6 @@ def ask_image_classification_parameters(
     default_cb = portable_path(find_latest_codebook_dir())
     codebook_dir_var = tk.StringVar(value=default_cb)
 
-    # Section A: Classifier Training variables
     retrain_var = tk.BooleanVar(value=False)
     alg_var = tk.StringVar(value="Linear SVM")
     svm_c_var = tk.DoubleVar(value=1.0)
@@ -661,7 +622,6 @@ def ask_image_classification_parameters(
     norm_var = tk.StringVar(value=saved_histogram_normalization(default_cb) or "l1")
     seed_var = tk.IntVar(value=42)
 
-    # Section B: Classification / Inference variables
     source_mode_var = tk.StringVar(
         value="current_image" if document.current is not None else "test_split_image"
     )
@@ -681,7 +641,6 @@ def ask_image_classification_parameters(
     main = ttk.Frame(dialog, padding=10)
     main.pack(fill="both", expand=True)
 
-    # 1. Codebook & Model Path
     top_frame = ttk.LabelFrame(
         main, text="1. Codebook & Classifier Model Folder", padding=8
     )
@@ -709,8 +668,6 @@ def ask_image_classification_parameters(
             )
             held_out = list(meta.get("test_records", []))
             test_choices = held_out or list(meta.get("train_records", []))
-            # Without a test split, say so instead of passing training images
-            # off as held-out ones.
             tag = "" if held_out else " (training image)"
             if test_combo_ref:
                 combo = test_combo_ref[0]
@@ -771,7 +728,6 @@ def ask_image_classification_parameters(
         row=2, column=0, columnspan=3, sticky="w", pady=(0, 2)
     )
 
-    # 2. Section A: Classifier Training
     train_frame = ttk.LabelFrame(
         main, text="2. Section A — Classifier Training Configuration", padding=8
     )
@@ -882,7 +838,6 @@ def ask_image_classification_parameters(
         train_frame, text="Train / Update Classifier Now", command=_run_training_now
     ).grid(row=2, column=4, columnspan=2, sticky="e", pady=(4, 2))
 
-    # 3. Section B: Interactive Classification / Inference (Set 7.3)
     inf_frame = ttk.LabelFrame(
         main,
         text=(
@@ -964,7 +919,6 @@ def ask_image_classification_parameters(
         row=1, column=2, sticky="w", padx=6, pady=2
     )
 
-    # Interactive "Classify" button and probability readout (Slide 4)
     classify_bar = ttk.Frame(inf_frame)
     classify_bar.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(2, 2))
 
@@ -985,7 +939,6 @@ def ask_image_classification_parameters(
             )
             return
         try:
-            # Text-only preview: no figure is rendered for the dialog.
             cls_res = run_with_progress(
                 dialog,
                 "Image Classification",
@@ -1014,8 +967,6 @@ def ask_image_classification_parameters(
         command=_on_interactive_classify,
     ).pack(side="left", padx=(0, 12))
 
-    # Derive fonts from the platform default (Segoe UI on Windows, SF on macOS)
-    # instead of naming a Windows-only family.
     headline_font = tkfont.nametofont("TkDefaultFont").copy()
     headline_font.configure(weight="bold")
     ttk.Label(
@@ -1092,11 +1043,7 @@ def ask_image_classification_parameters(
 def run_image_classification(
     parameters: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    """Load or train the classifier and classify the query image (no Tkinter).
-
-    Runs in a worker thread behind ``run_with_progress``. Returns the codebook
-    bundle, the classifier bundle and the classification result.
-    """
+    """Load or train the classifier and classify the query image (no Tkinter)."""
     codebook_bundle = load_codebook(
         parameters.get("codebook_dir", find_latest_codebook_dir())
     )
@@ -1110,14 +1057,12 @@ def run_image_classification(
                 expected_codebook_id=codebook_bundle["codebook_id"],
             )
         except Exception:
-            # Missing, stale or unreadable (e.g. other scikit-learn version).
             clf_bundle = None
     if clf_bundle is None:
         clf_bundle = train_and_save_classifier(
             codebook_bundle, {**parameters, "normalization": norm_mode}
         )
 
-    # Resolve test image for classification
     if parameters.get("test_image") is not None:
         query_img = parameters["test_image"]
     elif parameters.get("test_image_path"):

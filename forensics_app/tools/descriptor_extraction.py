@@ -28,11 +28,7 @@ def extract_descriptors(
     c_edge: float = 10.0,
     max_keypoints: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray, Image.Image]:
-    """Detect and describe keypoints, and draw them as red circles.
-
-    Thin wrapper around :func:`local_features.detect_and_describe` (shared with
-    Image matching) that also returns a grayscale copy with the keypoints.
-    """
+    """Detect and describe keypoints, and draw them as red circles."""
     keypoints, descriptors = detect_and_describe(
         image,
         method,

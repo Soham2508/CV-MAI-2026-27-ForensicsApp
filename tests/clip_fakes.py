@@ -1,9 +1,4 @@
-"""A tiny stand-in for Hugging Face CLIP used by the Set 10 tests.
-
-The image embedding is the image's mean RGB colour and each text points along
-the colour of the animal it names, so red images are "cat", green "dog" and
-blue "owl".
-"""
+"""A tiny stand-in for Hugging Face CLIP used by the Set 10 tests."""
 
 from __future__ import annotations
 
@@ -62,7 +57,7 @@ class FakeClip:
         for text in texts:
             word = next(k for k in TEXT_DIRECTIONS if k in text)
             vec = torch.tensor(TEXT_DIRECTIONS[word]) * 2.0
-            if "close-up" in text:  # a template that moves the embedding a little
+            if "close-up" in text:
                 vec = vec + torch.tensor([0.0, 0.0, 0.5])
             rows.append(vec)
         return self._out(torch.stack(rows))

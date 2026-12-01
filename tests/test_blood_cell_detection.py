@@ -68,15 +68,12 @@ def gt(cls: int, box) -> bc.GroundTruthBox:
     return bc.GroundTruthBox(cls, NAMES[cls], tuple(float(v) for v in box))
 
 
-# Ground truth on a 100x100 image: one PC, two RBC, one WBC.
 GT_LINES = (
-    "0 0.10 0.10 0.10 0.10\n"  # PC  (5, 5)-(15, 15)
-    "1 0.40 0.40 0.20 0.20\n"  # RBC (30, 30)-(50, 50)
-    "1 0.70 0.40 0.20 0.20\n"  # RBC (60, 30)-(80, 50)
-    "2 0.50 0.80 0.30 0.20\n"  # WBC (35, 70)-(65, 90)
+    "0 0.10 0.10 0.10 0.10\n"
+    "1 0.40 0.40 0.20 0.20\n"
+    "1 0.70 0.40 0.20 0.20\n"
+    "2 0.50 0.80 0.30 0.20\n"
 )
-# Predictions: PC and first RBC correct, second RBC missed, WBC predicted as RBC,
-# plus one extra RBC (false positive) at the border.
 PRED_ROWS = [
     (0, 0.90, 5, 5, 15, 15),
     (1, 0.95, 31, 31, 51, 51),
@@ -204,9 +201,9 @@ class MatchingTests(unittest.TestCase):
     def test_matching_is_per_class_and_greedy_by_confidence(self) -> None:
         truth = [gt(1, (0, 0, 10, 10)), gt(2, (20, 20, 30, 30))]
         preds = [
-            det(1, 0.5, (0, 0, 10, 10)),  # duplicate, lower confidence
-            det(1, 0.9, (1, 1, 10, 10)),  # takes the RBC first
-            det(1, 0.8, (20, 20, 30, 30)),  # right place, wrong class
+            det(1, 0.5, (0, 0, 10, 10)),
+            det(1, 0.9, (1, 1, 10, 10)),
+            det(1, 0.8, (20, 20, 30, 30)),
         ]
         match = bc.match_detections(preds, truth, 0.5)
 
@@ -216,7 +213,7 @@ class MatchingTests(unittest.TestCase):
 
     def test_iou_threshold_controls_matches(self) -> None:
         truth = [gt(0, (0, 0, 10, 10))]
-        preds = [det(0, 0.9, (5, 0, 15, 10))]  # IoU 1/3
+        preds = [det(0, 0.9, (5, 0, 15, 10))]
         self.assertEqual(len(bc.match_detections(preds, truth, 0.3).matches), 1)
         self.assertEqual(len(bc.match_detections(preds, truth, 0.5).matches), 0)
 
@@ -250,14 +247,14 @@ class BorderTests(unittest.TestCase):
 
     def test_unmatched_border_boxes_are_ignored(self) -> None:
         truth = [
-            gt(1, (0, 40, 10, 60)),  # border, matched
-            gt(1, (90, 40, 100, 60)),  # border, missed -> ignored
-            gt(1, (40, 40, 60, 60)),  # inside, missed -> counted
+            gt(1, (0, 40, 10, 60)),
+            gt(1, (90, 40, 100, 60)),
+            gt(1, (40, 40, 60, 60)),
         ]
         preds = [
             det(1, 0.9, (0, 40, 10, 60)),
-            det(1, 0.8, (0, 0, 8, 8)),  # border FP -> ignored
-            det(1, 0.7, (20, 70, 30, 80)),  # inside FP -> counted
+            det(1, 0.8, (0, 0, 8, 8)),
+            det(1, 0.7, (20, 70, 30, 80)),
         ]
         plain = bc.match_detections(preds, truth)
         border = bc.match_detections(
@@ -470,7 +467,7 @@ class FolderTests(BloodCellTestCase):
         super().setUp()
         self.make_model(bc.DEFAULT_MODEL)
         self.make_model("blood_cell_yolo11n_scratch")
-        self.folder = self.make_sample().parent  # samples/images with cell.png
+        self.folder = self.make_sample().parent
         Image.new("RGB", (100, 100), (220, 200, 210)).save(self.folder / "cell2.png")
         (self.folder.parent / "labels" / "cell2.txt").write_text(
             "1 0.40 0.40 0.20 0.20\n"
@@ -507,7 +504,6 @@ class FolderTests(BloodCellTestCase):
         self.assertEqual(len(evaluation.per_image), 2)
         self.assertEqual(evaluation.skipped, 1)
         total = evaluation.totals["all"]
-        # cell.png: TP 2, FP 2, missed 2; cell2.png (one RBC): TP 1, FP 3, missed 0
         self.assertEqual((total["tp"], total["fp"], total["missed"]), (3, 5, 2))
         self.assertEqual(
             [p.name for p in evaluation.worst()], ["cell.png", "cell2.png"]
@@ -552,7 +548,7 @@ class FolderTests(BloodCellTestCase):
         self.assertTrue(d["  all"].startswith("TP 3/5 · FP 5 · missed 2 · P 0.375"))
         self.assertEqual(d["Worst #1"][:8], "cell.png")
         self.assertTrue((self.output / f"{bc.DEFAULT_MODEL}_samples.csv").is_file())
-        self.assertGreater(result.image.width, 200)  # two panels side by side
+        self.assertGreater(result.image.width, 200)
 
     def test_tool_compares_models_on_a_folder(self) -> None:
         result = bc.BloodCellDetectionTool().run(

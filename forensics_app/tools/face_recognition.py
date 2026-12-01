@@ -1,11 +1,4 @@
-"""Tool 5 — Face Recognition (PCA Projection + K-NN & Nearest Training Faces).
-
-Exclusively performs inference using a previously saved Eigenface / PCA model
-and K-NN classifier: preprocesses the test image, projects it onto the PCA basis
-``w_test = U_K^T (x_test - μ)``, predicts the identity with K-NN (including
-neighbour vote fraction), retrieves the closest training faces by Euclidean
-distance ``d_i = ||w_test - w_i||_2``, and renders the recognition layout.
-"""
+"""Tool 5 — Face Recognition (PCA Projection + K-NN & Nearest Training Faces)."""
 
 from __future__ import annotations
 
@@ -43,12 +36,7 @@ def preprocess_test_face(
     detector_type: str = "YuNet",
     status: dict[str, str] | None = None,
 ) -> tuple[np.ndarray, Image.Image]:
-    """Convert test image to grayscale, optionally detect/crop, and resize to (h, w).
-
-    Returns ``(flattened_vector, resized_pil_gray_image)``. When ``status`` is
-    given, ``status["crop"]`` records what happened to the optional face crop,
-    so a failed detection is reported instead of silently ignored.
-    """
+    """Convert test image to grayscale, optionally detect/crop, and resize to (h, w)."""
     working = image.copy()
     crop_note = "Not requested"
     if detect_and_crop:
@@ -95,7 +83,6 @@ def _infer_ground_truth_name(
         if rec.get("path") and Path(rec["path"]).name == fname:
             return str(rec.get("person_name"))
 
-    # Check if filename contains one of target_names (with spaces or underscores)
     stem_norm = p.stem.lower().replace("_", " ")
     for name in pca_model.get("target_names", []):
         if str(name).lower() in stem_norm:
@@ -126,7 +113,6 @@ def _load_training_match_image(
             except OSError:
                 pass
 
-    # Fallback: reconstruct from PCA coefficient vector w_i via U_K w_i + μ
     idx = int(record.get("index", 0))
     w_i = pca_model["X_train_pca"][idx]
     if pca_model.get("whiten", True):
@@ -168,7 +154,6 @@ def recognise_face(
         status=crop_status,
     )
 
-    # Calculate test image's PCA coefficients: w_test = U_K^T (x_test - μ)
     w_test = project_faces_with_saved_pca(
         x_test,
         mean=pca_model["mean"],
@@ -182,7 +167,6 @@ def recognise_face(
     target_names = [str(n) for n in pca_model["target_names"]]
     train_records = pca_model.get("train_records", [])
 
-    # Euclidean distances in PCA space: d_i = ||w_test - w_i||_2
     diffs = X_train_pca - w_test[None, :]
     distances = np.linalg.norm(diffs, axis=1)
     sorted_indices = np.argsort(distances)
@@ -211,7 +195,6 @@ def recognise_face(
             }
         )
 
-    # Predict identity with K-NN if available, else nearest neighbor (i* = argmin d_i)
     probability: float | None = None
     if knn_bundle is not None:
         if knn_bundle.get("pca_model_id") != pca_model.get("model_id"):
@@ -274,7 +257,6 @@ def render_recognition_result(recognition_output: dict[str, Any]) -> Image.Image
         wspace=0.22,
     )
 
-    # Top row: Test image + Predicted Identity summary
     ax_test = fig.add_subplot(gs[0, 0])
     ax_test.imshow(np.asarray(test_img), cmap="gray")
     ax_test.set_title("Test Image", fontsize=11, fontweight="bold")
@@ -327,7 +309,6 @@ def render_recognition_result(recognition_output: dict[str, Any]) -> Image.Image
         },
     )
 
-    # Bottom row: Top K nearest training images preserving original aspect ratio
     for idx, match in enumerate(matches):
         ax_m = fig.add_subplot(gs[1, idx])
         ax_m.imshow(np.asarray(match["image"]), cmap="gray")

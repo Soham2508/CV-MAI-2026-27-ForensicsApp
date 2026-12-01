@@ -74,9 +74,6 @@ class FaceAnalysisTests(unittest.TestCase):
                 self.assertEqual(tool.category, "Face Analysis")
                 self.assertEqual(tool.requires_image, req_img)
 
-    # ------------------------------------------------------------------
-    # Viola-Jones: Integral Image, Haar Features, AdaBoost, XML Cascade
-    # ------------------------------------------------------------------
     def test_integral_image_and_region_sum_calculation(self) -> None:
         """Verify integral image generation and rectangular region sum calculation."""
         img_array = np.array(
@@ -92,7 +89,6 @@ class FaceAnalysisTests(unittest.TestCase):
         self.assertTrue(np.all(ii[0, :] == 0))
         self.assertTrue(np.all(ii[:, 0] == 0))
 
-        # Validate sum of inner sub-rectangle and total image area
         self.assertEqual(sum_region(ii, [1, 1], [3, 4]), 12.0)
         self.assertEqual(sum_region(ii, [0, 0], [-1, -1]), 32.0)
 
@@ -109,7 +105,6 @@ class FaceAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(float(norm_arr.max()), 1.0)
         self.assertEqual(norm_arr.dtype, np.float32)
 
-        # Test Haar feature batch score vs single score
         img1 = np.ones((12, 12), dtype=np.float32) * 0.2
         img2 = np.ones((12, 12), dtype=np.float32) * 0.8
         ii1 = compute_integral_image(img1)
@@ -130,7 +125,6 @@ class FaceAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(batch[0], single1, places=5)
         self.assertAlmostEqual(batch[1], single2, places=5)
 
-        # Serialization roundtrip
         f_dict = feature.to_dict()
         reconstructed = HaarLikeFeature.from_dict(f_dict)
         self.assertEqual(reconstructed.type, feature.type)
@@ -144,7 +138,6 @@ class FaceAnalysisTests(unittest.TestCase):
         pos_iis = []
         neg_iis = []
         for _ in range(5):
-            # Top-left darker than bottom-right: score = first - second < 0 -> +weight
             pos_patch = np.ones((12, 12), dtype=np.float64) * 0.9
             pos_patch[:6, :6] = 0.1
             pos_patch += rng.uniform(0, 0.02, (12, 12))
@@ -166,7 +159,6 @@ class FaceAnalysisTests(unittest.TestCase):
             min_feature_height=4,
             max_feature_height=6,
         )
-        # When a single weak learner separates perfectly, AdaBoost early-stops at 1
         self.assertGreaterEqual(len(classifiers), 1)
         self.assertLessEqual(len(classifiers), 2)
         self.assertIsInstance(classifiers[0], HaarLikeFeature)
@@ -181,7 +173,6 @@ class FaceAnalysisTests(unittest.TestCase):
         self.assertEqual(ensemble_vote_t(pos_iis[0], classifiers, -0.1), 1)
         self.assertEqual(ensemble_vote(neg_iis[0], classifiers), 0)
 
-        # Multi-classifier AdaBoost learning when error > 0 across rounds
         rng2 = np.random.default_rng(42)
         multi_pos = [
             compute_integral_image(rng2.uniform(0.3, 0.7, (16, 16))) for _ in range(10)
@@ -249,7 +240,6 @@ class FaceAnalysisTests(unittest.TestCase):
             self.assertLessEqual(len(reloaded.stages), 2)
             self.assertGreaterEqual(len(reloaded.all_classifiers), 1)
 
-            # Test evaluate_window and evaluate_cascade on loaded model
             passes_face, _ = reloaded.evaluate_window(loaded_iis[0])
             self.assertTrue(passes_face)
 
@@ -257,7 +247,6 @@ class FaceAnalysisTests(unittest.TestCase):
             self.assertIn("accuracy_pct", cascade_eval)
             self.assertIn("face_recall_pct", cascade_eval)
 
-            # Verify ViolaJonesDetector can load the custom-trained XML
             vj_det = ViolaJonesDetector(model_path=xml_out, min_neighbors=1)
             vj_det.load_model()
             test_img = Image.new("L", (32, 32), 120)
@@ -267,9 +256,6 @@ class FaceAnalysisTests(unittest.TestCase):
             detections = vj_det.detect(test_img)
             self.assertIsInstance(detections, list)
 
-    # ------------------------------------------------------------------
-    # Face Detection (YuNet & Viola-Jones) & Webcam Stream
-    # ------------------------------------------------------------------
     def test_yunet_face_detection_and_landmarks_extraction(self) -> None:
         """Verify YuNet ONNX face detection and facial landmarks extraction."""
         astronaut_pil = Image.fromarray(skimage_data.astronaut())
@@ -286,7 +272,6 @@ class FaceAnalysisTests(unittest.TestCase):
         self.assertGreater(first["confidence"], 0.5)
         self.assertEqual(len(first["landmarks"]), 5)
 
-        # Run through FaceDetectionTool
         doc = ImageDocument()
         doc.current = astronaut_pil
         tool = FaceDetectionTool()
@@ -348,9 +333,6 @@ class FaceAnalysisTests(unittest.TestCase):
         self.assertEqual(res.details["Detector"], "YuNet")
         self.assertGreaterEqual(res.details["Faces detected"], 1)
 
-    # ------------------------------------------------------------------
-    # Eigenface / PCA Trainer, K-NN Classification & Face Recognition
-    # ------------------------------------------------------------------
     def _create_synthetic_identity_dataset(self, root: Path) -> Path:
         """Create a local dataset folder with 3 distinct synthetic identities."""
         rng = np.random.default_rng(123)
@@ -360,7 +342,6 @@ class FaceAnalysisTests(unittest.TestCase):
             pdir = root / name
             pdir.mkdir(parents=True, exist_ok=True)
             base_pattern = np.zeros((h, w), dtype=np.float32)
-            # Give each identity a distinct spatial intensity signature
             base_pattern[
                 (person_idx * 8) : (person_idx * 8 + 12),
                 (person_idx * 4) : (person_idx * 4 + 14),
@@ -384,7 +365,6 @@ class FaceAnalysisTests(unittest.TestCase):
             export_dir = tmp / "exported_split"
             model_dir = tmp / "eigenface_model"
 
-            # 1. Train PCA & K-NN via EigenfaceTrainerTool
             trainer_tool = EigenfaceTrainerTool()
             train_res = trainer_tool.run(
                 MagicMock(),
@@ -409,7 +389,6 @@ class FaceAnalysisTests(unittest.TestCase):
             self.assertEqual(train_res.details["PCA components"], 10)
             self.assertIn("Test accuracy", train_res.details)
 
-            # Verify required model files exist on disk
             self.assertTrue((model_dir / "pca_model.joblib").exists())
             self.assertTrue((model_dir / "pca_model.npz").exists())
             self.assertTrue((model_dir / "metadata.json").exists())
@@ -420,7 +399,6 @@ class FaceAnalysisTests(unittest.TestCase):
             self.assertTrue((model_dir / "knn_classifier.joblib").exists())
             self.assertTrue((export_dir / "correspondence.json").exists())
 
-            # 2. Reload persisted models and run FaceRecognitionTool
             loaded_pca = load_eigenface_model(model_dir)
             loaded_pca_joblib = load_eigenface_model(model_dir / "pca_model.joblib")
             self.assertEqual(loaded_pca["model_id"], loaded_pca_joblib["model_id"])
@@ -432,7 +410,6 @@ class FaceAnalysisTests(unittest.TestCase):
             self.assertEqual(loaded_pca["n_components"], 10)
             self.assertEqual(loaded_knn["pca_model_id"], loaded_pca["model_id"])
 
-            # Verify incompatible PCA model_id raises ValueError
             with self.assertRaises(ValueError):
                 load_knn_classifier(
                     model_dir / "knn_classifier.joblib",

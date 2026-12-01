@@ -1,8 +1,4 @@
-"""Application bootstrap.
-
-Keeping startup here makes it possible to import and test the rest of the project
-without creating a Tk window as a side effect.
-"""
+"""Application bootstrap."""
 
 from __future__ import annotations
 

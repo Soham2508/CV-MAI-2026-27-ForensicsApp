@@ -1,11 +1,4 @@
-"""Tool 4 — Eigenface / PCA Trainer and K-NN Classifier Trainer.
-
-Implements dataset preparation (LFW via ``fetch_lfw_people`` or local identity
-folders), train/test splitting with image-to-name correspondence, PCA/eigenface
-construction, mean face and eigenface gallery visualization, explained variance
-and PCA coefficient inspection, model persistence, and explicit K-NN training
-with optional ``GridSearchCV`` and quantitative/qualitative evaluation.
-"""
+"""Tool 4 — Eigenface / PCA Trainer and K-NN Classifier Trainer."""
 
 from __future__ import annotations
 
@@ -50,16 +43,10 @@ def plot_gallery(
     *,
     show: bool = False,
 ) -> Image.Image:
-    """Plot a gallery of portraits preserving the original (h, w) aspect ratio.
-
-    Matches the reference notebook's ``plot_gallery`` function and returns a
-    rendered ``PIL.Image.Image``.
-    """
+    """Plot a gallery of portraits preserving the original (h, w) aspect ratio."""
     aspect = w / max(1, h)
     cell_h = 2.4
     cell_w = max(1.5, cell_h * aspect)
-    # Off-screen Figure (not pyplot) unless the gallery is to be shown, so it
-    # can be rendered from a worker thread.
     figsize = (cell_w * n_col, cell_h * n_row)
     fig = (
         plt.figure(figsize=figsize, dpi=100)
@@ -116,12 +103,7 @@ def _uint8_from_face_array(arr_2d: np.ndarray) -> np.ndarray:
 def save_split_dataset_to_folder(
     dataset: dict[str, Any], export_dir: str | Path
 ) -> Path:
-    """Save train and test face images to disk and record image <-> name correspondence.
-
-    Implements Set 6.2 slide 1:
-    1. Save the images to a folder (train and test)
-    2. Preserve labels and correspondence (image <-> name pairs)
-    """
+    """Save train and test face images and record image-to-name mapping."""
     out_root = resolve_path(export_dir)
     train_dir = out_root / "train"
     test_dir = out_root / "test"
@@ -198,11 +180,7 @@ def load_face_dataset(
     image_shape: tuple[int, int] | None = None,
     export_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Load and split a face dataset from LFW or a local folder.
-
-    Preserves image arrays, person labels, person names, image paths/filenames,
-    and train/test assignment as specified in Plan Section 5.A.
-    """
+    """Load and split a face dataset from LFW or a local folder."""
     src_norm = source.strip().upper()
 
     if src_norm == "LFW":
@@ -215,7 +193,6 @@ def load_face_dataset(
         y = np.asarray(lfw_people.target, dtype=np.int64)
         target_names = [str(name) for name in lfw_people.target_names]
 
-        # Standardize pixel scale info
         value_scale = "0_1" if float(X.max()) <= 1.0 else "0_255"
 
         indices = np.arange(n_samples)
@@ -281,14 +258,12 @@ def load_face_dataset(
 
         return dataset
 
-    # Local dataset folder
     if not folder_path:
         raise ValueError("folder_path is required when loading a local dataset.")
     root = resolve_path(folder_path)
     if not root.exists() or not root.is_dir():
         raise ValueError(f"Local dataset folder does not exist: {root}")
 
-    # Case 1: Previously exported folder containing correspondence.json
     corr_file = root / "correspondence.json"
     if corr_file.exists():
         corr = json.loads(corr_file.read_text(encoding="utf-8"))
@@ -361,7 +336,6 @@ def load_face_dataset(
             "random_state": int(random_state),
         }
 
-    # Case 2: Folder organized by identity subfolders (root/Person_Name/img.png)
     subdirs = sorted(
         d for d in root.iterdir() if d.is_dir() and d.name not in ("train", "test")
     )
@@ -398,7 +372,6 @@ def load_face_dataset(
                 all_labels.append(person_id)
                 all_paths.append(fpath)
     else:
-        # Flat directory with filename convention: personName_001.png
         files = sorted(
             f
             for f in root.iterdir()
@@ -497,13 +470,7 @@ def train_eigenface_pca(
     whiten: bool = True,
     random_state: int = 42,
 ) -> dict[str, Any]:
-    """Train PCA on training faces and project train and test sets onto eigenfaces.
-
-    Matches Exercise #1 of the reference notebook:
-    - Mean face: ``pca.mean_``
-    - Eigenfaces: ``pca.components_.reshape((n_components, h, w))``
-    - Training weights / coefficients: ``X_train_pca = pca.transform(X_train)``
-    """
+    """Train PCA on training faces and project train and test sets onto eigenfaces."""
     X_train = np.asarray(dataset["X_train"], dtype=np.float32)
     X_test = np.asarray(dataset["X_test"], dtype=np.float32)
     h, w = dataset["image_shape"]
@@ -537,7 +504,6 @@ def train_eigenface_pca(
     mean_face = pca.mean_.reshape((h, w))
     total_variance = float(np.sum(pca.explained_variance_ratio_))
 
-    # Compute a deterministic model_id hash to pair K-NN classifiers safely
     hash_digest = hashlib.sha256(
         pca.components_.tobytes() + pca.mean_.tobytes()
     ).hexdigest()[:16]
@@ -585,7 +551,7 @@ def render_pca_summary_image(
     total_var = pca_result["total_explained_variance"]
 
     n_show = min(len(eigenfaces), n_row * n_col)
-    total_cols = n_col + 1  # Column 0 holds Mean Face, Columns 1..n_col hold Eigenfaces
+    total_cols = n_col + 1
     aspect = w / max(1, h)
     fig_w = max(10.0, total_cols * 2.1 * max(0.75, aspect))
     fig_h = max(7.5, (n_row + 1.2) * 2.2)
@@ -599,14 +565,12 @@ def render_pca_summary_image(
         wspace=0.22,
     )
 
-    # Mean face in top-left panel
     ax_mean = fig.add_subplot(gs[0, 0])
     ax_mean.imshow(mean_face, cmap="gray")
     ax_mean.set_title("Mean Face (μ)", fontsize=10, fontweight="bold")
     ax_mean.set_xticks(())
     ax_mean.set_yticks(())
 
-    # Summary text under mean face
     ax_info = fig.add_subplot(gs[1:n_row, 0])
     ax_info.axis("off")
     info_lines = [
@@ -633,7 +597,6 @@ def render_pca_summary_image(
         },
     )
 
-    # Eigenface gallery preserving aspect ratio
     for i in range(n_show):
         r = i // n_col
         c = (i % n_col) + 1
@@ -644,7 +607,6 @@ def render_pca_summary_image(
         ax.set_xticks(())
         ax.set_yticks(())
 
-    # Bottom row: Explained variance bar chart
     ax_var = fig.add_subplot(gs[n_row, :])
     top_n_bars = min(25, len(var_ratios))
     xs = np.arange(1, top_n_bars + 1)
@@ -675,18 +637,7 @@ def save_eigenface_model(
     gallery_rows: int = 3,
     gallery_cols: int = 4,
 ) -> dict[str, Path]:
-    """Persist trained PCA / Eigenface model and training representations (Sec. 5.D).
-
-    Directory structure created:
-    ``eigenface_model/``
-      - ``pca_model.npz``
-      - ``metadata.json``
-      - ``training_embeddings.npy`` (N × K matrix of PCA weights w_i)
-      - ``training_labels.npy``
-      - ``training_image_paths.json``
-      - ``eigenfaces_gallery.png``
-      - ``train_images/`` and ``test_images/`` (for retrieving training & test faces)
-    """
+    """Persist trained PCA / Eigenface model and training representations (Sec. 5.D)."""
     out_dir = resolve_path(model_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     train_imgs_dir = out_dir / "train_images"
@@ -697,7 +648,6 @@ def save_eigenface_model(
     h, w = pca_result["image_shape"]
     target_names = [str(n) for n in pca_result["target_names"]]
 
-    # Save training and test face images so Tool 5 can load closest training images
     saved_train_records: list[dict[str, Any]] = []
     for idx, (vec, lbl) in enumerate(zip(pca_result["X_train"], pca_result["y_train"])):
         person_id = int(lbl)
@@ -740,7 +690,6 @@ def save_eigenface_model(
             }
         )
 
-    # Persist via joblib for native scikit-learn estimator persistence
     joblib_path = out_dir / "pca_model.joblib"
     joblib_payload = {
         "pca": pca_result["pca"],
@@ -821,7 +770,6 @@ def save_eigenface_model(
     metadata_path = out_dir / "metadata.json"
     metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
-    # Render and save eigenfaces gallery PNG
     eigenface_titles = [
         f"eigenface {i}" for i in range(pca_result["eigenfaces"].shape[0])
     ]
@@ -855,11 +803,7 @@ def project_faces_with_saved_pca(
     explained_variance: np.ndarray,
     whiten: bool,
 ) -> np.ndarray:
-    """Compute PCA projection coefficients w = U_K^T (x - μ) (with optional whitening).
-
-    Matches both ``sklearn.decomposition.PCA.transform`` and the formula
-    ``w_i = U_K^T (x_i - μ)`` in the Set 6 slides.
-    """
+    """Compute PCA projection coefficients w = U_K^T (x - μ), optionally whitened."""
     X_arr = np.asarray(X, dtype=np.float32)
     if X_arr.ndim == 1:
         X_arr = X_arr[None, :]
@@ -880,7 +824,6 @@ def load_eigenface_model(model_path: str | Path) -> dict[str, Any]:
     joblib_path = (model_dir / "pca_model.joblib") if p.is_dir() else p
     npz_path = (model_dir / "pca_model.npz") if p.is_dir() else p
 
-    # Determine serialization format: prefer .joblib if requested or present in directory
     use_joblib = (
         p.is_file() and p.suffix.lower() == ".joblib"
     ) or (p.is_dir() and joblib_path.exists())
@@ -966,7 +909,6 @@ def load_eigenface_model(model_path: str | Path) -> dict[str, Any]:
         n_components = int(metadata["n_components"])
         svd_solver = metadata.get("svd_solver", "randomized")
 
-        # Reconstruct a fitted sklearn PCA instance for seamless transform compatibility
         pca_obj = PCA(
             n_components=n_components,
             svd_solver=svd_solver,
@@ -1056,10 +998,7 @@ def train_knn_classifier(
     cv_folds: int = 5,
     save_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Train a K-NN classifier on PCA training coefficients and evaluate on test set.
-
-    Implements Exercises #2–#5 of the reference notebook and Plan Section 5.E.
-    """
+    """Train a K-NN classifier on PCA training coefficients and evaluate on test set."""
     X_train_pca = np.asarray(pca_data["X_train_pca"], dtype=np.float32)
     y_train = np.asarray(pca_data["y_train"], dtype=np.int64)
     X_test_pca = np.asarray(pca_data.get("X_test_pca", []), dtype=np.float32)
@@ -1070,8 +1009,6 @@ def train_knn_classifier(
     if len(X_train_pca) == 0:
         raise ValueError("PCA training embeddings are empty.")
 
-    # scikit-learn's ball_tree and kd_tree searches do not support the cosine
-    # metric and raise an error; brute force gives the same neighbours.
     if metric.lower() == "cosine" and algorithm.lower() in ("ball_tree", "kd_tree"):
         algorithm = "brute"
 
@@ -1258,7 +1195,6 @@ def render_knn_evaluation_image(
     fig = Figure(figsize=(13.5, 7.5), dpi=100)
     gs = fig.add_gridspec(4, 6, wspace=0.28, hspace=0.48)
 
-    # Left 4x4 grid: Qualitative predictions (Exercise #5 of reference notebook)
     if X_test is not None and y_pred is not None and len(X_test) > 0:
         n_show = min(16, len(X_test), len(y_pred), len(y_test))
         for i in range(n_show):
@@ -1276,7 +1212,6 @@ def render_knn_evaluation_image(
             ax.set_xticks(())
             ax.set_yticks(())
 
-    # Right 2 columns: Confusion Matrix & Quantitative Metrics
     ax_cm = fig.add_subplot(gs[:3, 4:])
     if conf_mat is not None:
         cm_arr = np.asarray(conf_mat, dtype=np.int64)
@@ -1360,7 +1295,6 @@ class EigenfaceTrainerDialog:
         self.dialog.protocol("WM_DELETE_WINDOW", self.dialog.destroy)
 
     def _init_vars(self) -> None:
-        # Section 1: Dataset & PCA
         self.source_var = tk.StringVar(value="LFW")
         self.local_folder_var = tk.StringVar(value="")
         self.export_images_var = tk.BooleanVar(value=True)
@@ -1377,7 +1311,6 @@ class EigenfaceTrainerDialog:
         self.gallery_cols_var = tk.IntVar(value=4)
         self.model_dir_var = tk.StringVar(value=str(DEFAULT_EIGENFACE_MODEL_DIR))
 
-        # Section 3: K-NN
         self.k_neighbors_var = tk.IntVar(value=5)
         self.metric_var = tk.StringVar(value="minkowski")
         self.p_var = tk.IntVar(value=2)
@@ -1401,17 +1334,14 @@ class EigenfaceTrainerDialog:
         self.notebook = ttk.Notebook(main)
         self.notebook.pack(fill="both", expand=True)
 
-        # Tab 1: Dataset & PCA Configuration
         tab_pca = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab_pca, text="1. Dataset & PCA Training")
         self._build_pca_tab(tab_pca)
 
-        # Tab 2: PCA Coefficients & Eigenfaces
         tab_coeffs = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab_coeffs, text="2. PCA Coefficients (Weights)")
         self._build_coeffs_tab(tab_coeffs)
 
-        # Tab 3: Train K-NN & Evaluation
         tab_knn = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(tab_knn, text="3. Train K-NN & Evaluation")
         self._build_knn_tab(tab_knn)
@@ -1568,7 +1498,6 @@ class EigenfaceTrainerDialog:
             command=self._load_existing_pca,
         ).pack(fill="x")
 
-        # Right preview area
         right = ttk.LabelFrame(
             parent,
             text="C. Mean Face, Eigenface Gallery & Explained Variance",
@@ -1731,7 +1660,6 @@ class EigenfaceTrainerDialog:
             self.coeffs_tree.insert("", "end", text=fname, values=tuple(vals))
 
     def _run_pca_training(self) -> None:
-        # Read every setting on the main thread; the job itself must not touch Tk.
         try:
             export_dir = (
                 self.export_dir_var.get().strip()
@@ -1876,7 +1804,6 @@ class EigenfaceTrainerDialog:
                 )
                 return
 
-        # Read every setting on the main thread; the job itself must not touch Tk.
         try:
             k_cands = [
                 int(x.strip())
@@ -1977,7 +1904,6 @@ class EigenfaceTrainerTool(ForensicsTool):
         *,
         parameters: dict[str, Any] | None = None,
     ) -> ToolResult | None:
-        # Support headless programmatic execution for automated testing
         if parameters is not None:
             dataset = load_face_dataset(
                 source=parameters.get("source", "LFW"),

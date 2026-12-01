@@ -1,11 +1,4 @@
-"""Set 8.3 — CNN Feature Extraction & 2D Feature Projection (t-SNE & UMAP).
-
-Extracts deep feature vectors from a trained CNN or ImageNet pretrained backbone
-(e.g. ResNet50 ``avgpool``, InceptionV3, or VGG dense features) on the held-out
-test set, saves them to ``features_test.npz`` + ``features_meta.json`` for easy
-reloading, projects the high-dimensional vectors to 2D via t-SNE and/or UMAP,
-and renders the resulting cluster visualization.
-"""
+"""Set 8.3 — CNN Feature Extraction & 2D Feature Projection (t-SNE & UMAP)."""
 
 from __future__ import annotations
 
@@ -90,7 +83,6 @@ def _extract_batch_features(
             return model.extract_features(inputs, layer_name="avgpool")
         return model.extract_features(inputs)
 
-    # Off-the-shelf torchvision ResNet50 / InceptionV3: capture avgpool output cleanly.
     captured: list[torch.Tensor] = []
     target_layer = getattr(model, "avgpool", None)
     if target_layer is None:
@@ -477,7 +469,6 @@ def ask_feature_projection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # 1. Feature Vector Source (Extract & Save OR Load Saved)
     src_frame = ttk.LabelFrame(
         main, text="1. Test-Set Feature Vectors (Extract & Save or Load)", padding=8
     )
@@ -696,7 +687,6 @@ def ask_feature_projection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
         row=10, column=0, columnspan=3, sticky="w", pady=(4, 0)
     )
 
-    # 2. 2D Projection Parameters (t-SNE & UMAP)
     proj_frame = ttk.LabelFrame(
         main, text="2. 2D Projection Settings (t-SNE / UMAP)", padding=8
     )

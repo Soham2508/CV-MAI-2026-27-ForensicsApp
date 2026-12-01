@@ -1,8 +1,4 @@
-"""Shared ORB/SIFT keypoint detection and description.
-
-Used by Descriptor extraction, Image matching and Best image match in directory,
-so validation, minimum sizes and empty-image handling behave identically.
-"""
+"""Shared ORB/SIFT keypoint detection and description."""
 
 from __future__ import annotations
 
@@ -12,7 +8,6 @@ import numpy as np
 from PIL import Image
 from skimage.feature import ORB, SIFT
 
-# Smallest image side each method can describe in this app.
 MIN_IMAGE_SIZE = {"ORB": 32, "SIFT": 12}
 DESCRIPTOR_LAYOUT = {"ORB": (256, np.bool_), "SIFT": (128, np.uint8)}
 
@@ -31,15 +26,7 @@ def detect_and_describe(
     c_edge: float = 10.0,
     max_keypoints: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Detect keypoints and compute descriptors with ORB or SIFT.
-
-    Returns ``(keypoints, descriptors)``: keypoints are (row, col) with shape
-    (N, 2); descriptors are (N, 256) booleans for ORB or (N, 128) uint8 for
-    SIFT. A textureless image gives empty arrays rather than an error.
-    ``upsampling``, ``c_dog`` and ``c_edge`` are passed to SIFT (``c_dog=None``
-    keeps scikit-image's default). A positive ``max_keypoints`` keeps only the
-    first that many keypoints.
-    """
+    """Detect keypoints and compute descriptors with ORB or SIFT."""
     method_upper = method.upper() if isinstance(method, str) else ""
     if method_upper not in ("ORB", "SIFT"):
         raise ValueError("Choose ORB or SIFT.")
@@ -55,7 +42,6 @@ def detect_and_describe(
             raise ValueError("SIFT octave count must be a positive integer.")
         if type(n_scales) is not int or n_scales < 1:
             raise ValueError("SIFT scale count must be a positive integer.")
-        # With upsampling=2 and sigma_in=0.5, sigma_min must be at least 1.
         if not math.isfinite(sigma_min) or sigma_min < 1.0:
             raise ValueError("SIFT sigma_min must be finite and at least 1.0.")
         sift_kwargs: dict[str, float | int] = {
@@ -80,7 +66,6 @@ def detect_and_describe(
     try:
         extractor.detect_and_extract(gray)
     except RuntimeError as error:
-        # A textureless image is a valid empty result, not a tool failure.
         if not str(error).startswith(f"{method_upper} found no features."):
             raise
         width, dtype = DESCRIPTOR_LAYOUT[method_upper]

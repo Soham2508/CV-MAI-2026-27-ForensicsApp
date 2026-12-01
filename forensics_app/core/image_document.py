@@ -7,22 +7,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-# Each undo step stores a full image copy (36 MB for a 12-megapixel RGB photo),
-# so the history is capped to keep memory bounded.
 MAX_HISTORY = 20
 
-# Modes that hold more than 8 bits per sample. Pillow's convert("L") clips
-# these instead of scaling them, so every tool would see an almost white image.
 HIGH_BIT_DEPTH_MODES = {"I;16", "I;16L", "I;16B", "I;16N", "I", "F"}
 
 
 def to_display_depth(image: Image.Image) -> Image.Image:
-    """Rescale 16-bit, 32-bit integer and float images to 8-bit grayscale.
-
-    16-bit modes map 0–65535 linearly to 0–255. ``I`` and ``F`` images keep
-    their values when they already fit 0–255, use the 16-bit mapping when they
-    fit 0–65535, and are otherwise stretched from their minimum to maximum.
-    """
+    """Rescale 16-bit, 32-bit integer and float images to 8-bit grayscale."""
     if image.mode not in HIGH_BIT_DEPTH_MODES:
         return image
     values = np.asarray(image, dtype=np.float64)
@@ -42,12 +33,7 @@ def to_display_depth(image: Image.Image) -> Image.Image:
 
 
 class ImageDocument:
-    """Own the original/current images without depending on Tkinter.
-
-    Tools receive this object, but should not mutate ``current`` directly. They
-    return a new PIL image and the main window calls :meth:`apply`, preserving
-    undo/redo history automatically.
-    """
+    """Own the original/current images without depending on Tkinter."""
 
     def __init__(self) -> None:
         self.path: Path | None = None
@@ -76,7 +62,6 @@ class ImageDocument:
         """Load an image and detach it from the underlying file handle."""
         source = Path(path)
         with Image.open(source) as image:
-            # Phone cameras store rotation in EXIF; Pillow does not apply it.
             loaded = to_display_depth(ImageOps.exif_transpose(image) or image).copy()
         self.path = source
         self.original = loaded.copy()
@@ -91,8 +76,6 @@ class ImageDocument:
 
     def apply(self, image: Image.Image) -> None:
         if self.current is None:
-            # Tools that run without an open image (trainers, webcam) still
-            # return a picture: show it as a new, unsaved document.
             self.path = None
             self.original = image.copy()
             self.current = image.copy()

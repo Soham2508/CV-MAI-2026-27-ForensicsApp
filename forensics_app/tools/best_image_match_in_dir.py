@@ -34,36 +34,7 @@ def compare_features(
     max_trials: int = 1000,
     random_seed: int = 42,
 ) -> dict[str, Any] | None:
-    """Match descriptors between query and candidate, run RANSAC homography, and return metrics.
-
-    Parameters
-    ----------
-    query_keypoints : np.ndarray
-        (N, 2) array of query keypoints in (row, col) order.
-    query_descriptors : np.ndarray
-        Descriptor matrix for query image.
-    candidate_keypoints : np.ndarray
-        (M, 2) array of candidate keypoints in (row, col) order.
-    candidate_descriptors : np.ndarray
-        Descriptor matrix for candidate image.
-    method : str
-        'ORB' (Hamming metric) or 'SIFT' (Euclidean metric).
-    cross_check : bool
-        Whether to enforce bidirectional matching.
-    max_ratio : float
-        Lowe's nearest-neighbour distance ratio threshold.
-    residual_threshold : float
-        RANSAC inlier residual distance in pixels.
-    max_trials : int
-        Maximum RANSAC iterations.
-    random_seed : int
-        RNG seed for reproducible RANSAC results.
-
-    Returns
-    -------
-    dict[str, Any] | None
-        Dictionary with matching and RANSAC results, or None if insufficient matches/model failure.
-    """
+    """Match descriptors, run RANSAC homography and return metrics."""
     if len(query_descriptors) == 0 or len(candidate_descriptors) == 0:
         return None
 
@@ -84,7 +55,6 @@ def compare_features(
     if n_matches < 4:
         return None
 
-    # scikit-image keypoints are (row, col) = (y, x). Reversing gives (x, y) for transforms.
     src = query_keypoints[matches[:, 0]][:, ::-1]
     dst = candidate_keypoints[matches[:, 1]][:, ::-1]
 
@@ -160,7 +130,6 @@ def find_best_image_match(
             continue
         if file_path.suffix.lower() not in IMAGE_EXTENSIONS:
             continue
-        # Exclude the query image if found again in the search directory
         if (
             query_resolved_path is not None
             and file_path.resolve() == query_resolved_path
@@ -185,8 +154,6 @@ def find_best_image_match(
                 sigma_min=sigma_min,
             )
         except ValueError:
-            # e.g. an image smaller than the method's minimum size: skip it
-            # instead of aborting the whole search.
             continue
 
         if len(cand_desc) == 0:
@@ -218,7 +185,6 @@ def find_best_image_match(
             "total_candidates_checked": total_candidates_checked,
         }
 
-    # Rank primarily by RANSAC inliers; break ties using inlier ratio and raw match count
     results.sort(
         key=lambda r: (r["n_inliers"], r["inlier_ratio"], r["n_matches"]),
         reverse=True,
@@ -239,11 +205,7 @@ def find_best_image_match(
 def ask_directory_match_parameters(
     parent: tk.Misc, initial_method: str = "ORB"
 ) -> dict[str, Any] | None:
-    """Display dialog to configure descriptor and RANSAC matching settings.
-
-    The same descriptor extraction configuration is used for both the query and
-    candidate images.
-    """
+    """Display dialog to configure descriptor and RANSAC matching settings."""
     dialog = tk.Toplevel(parent)
     dialog.title("Directory Matching Settings")
     dialog.transient(parent)
@@ -254,13 +216,11 @@ def ask_directory_match_parameters(
         value="SIFT" if initial_method.upper() == "SIFT" else "ORB"
     )
 
-    # Extraction parameters
     orb_n_var = tk.StringVar(value="500")
     sift_oct_var = tk.StringVar(value="8")
     sift_scale_var = tk.StringVar(value="3")
     sift_sigma_var = tk.StringVar(value="1.6")
 
-    # Matching & RANSAC parameters
     cross_check_var = tk.BooleanVar(value=True)
     max_ratio_var = tk.StringVar(value="0.8")
     residual_thresh_var = tk.StringVar(value="2.0")
@@ -270,7 +230,6 @@ def ask_directory_match_parameters(
     main_container = ttk.Frame(dialog, padding=(12, 10))
     main_container.pack(fill="both", expand=True)
 
-    # Method selector
     method_frame = ttk.LabelFrame(
         main_container, text="Descriptor Method", padding=(10, 6)
     )
@@ -286,7 +245,6 @@ def ask_directory_match_parameters(
     )
     combo.pack(side="left")
 
-    # Descriptor parameters frame
     desc_frame = ttk.LabelFrame(
         main_container,
         text="Descriptor Extraction Settings (Query & Candidates)",
@@ -294,7 +252,6 @@ def ask_directory_match_parameters(
     )
     desc_frame.pack(fill="x", pady=(0, 8))
 
-    # ORB controls
     orb_lbl = ttk.Label(desc_frame, text="ORB: Max descriptors / keypoints:")
     orb_lbl.grid(row=0, column=0, sticky="w", pady=4)
     orb_spin = ttk.Spinbox(
@@ -307,7 +264,6 @@ def ask_directory_match_parameters(
     )
     orb_spin.grid(row=0, column=1, sticky="w", padx=(8, 0), pady=4)
 
-    # SIFT controls
     sift_oct_lbl = ttk.Label(desc_frame, text="SIFT: Max octaves:")
     sift_oct_lbl.grid(row=1, column=0, sticky="w", pady=4)
     sift_oct_spin = ttk.Spinbox(
@@ -369,7 +325,6 @@ def ask_directory_match_parameters(
     method_var.trace_add("write", lambda *_args: _update_visibility(method_var.get()))
     _update_visibility(method_var.get())
 
-    # Matching & RANSAC frame
     match_frame = ttk.LabelFrame(
         main_container, text="Matching & RANSAC Settings", padding=(10, 8)
     )
@@ -557,8 +512,6 @@ class BestImageMatchInDirTool(ForensicsTool):
             **desc_settings,
         }
 
-        # The search extracts features from every image in the folder: run it
-        # off the UI thread with a progress window.
         best = run_with_progress(
             parent,
             "Best image match in directory",
@@ -586,7 +539,6 @@ class BestImageMatchInDirTool(ForensicsTool):
         matches = best["matches"]
         inliers = best["inliers"]
 
-        # Connect the inlier correspondences (or all matches if no inliers)
         plot_matches_array = matches[inliers] if np.any(inliers) else matches
 
         ref_name = Path(document.path).name if document.path else "Reference"

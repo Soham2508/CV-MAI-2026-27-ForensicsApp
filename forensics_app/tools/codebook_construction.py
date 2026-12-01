@@ -1,12 +1,4 @@
-"""Set 7.1 — Codebook Construction (Bag of Visual Words Stage 1).
-
-Extracts local descriptors (SIFT/ORB, reusing ``local_features.py``) from
-training images only, clusters them with ``MiniBatchKMeans`` / ``KMeans`` using
-``K = 10 * num_classes``, extracts representative visual-word image patches
-nearest to each centroid, visualises the visual vocabulary gallery and cluster
-assignment statistics, and persists the codebook and metadata for downstream
-histogram construction and classification.
-"""
+"""Set 7.1 — Codebook Construction (Bag of Visual Words Stage 1)."""
 
 from __future__ import annotations
 
@@ -38,17 +30,11 @@ IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", "
 DEFAULT_DATASET_DIR = DATASETS_DIR / "Caltech_101_subset"
 DEFAULT_VISUAL_WORDS_ROOT = MODELS_DIR / "visual_words"
 DEFAULT_VISUAL_WORDS_MODEL_DIR = DEFAULT_VISUAL_WORDS_ROOT / "codebook_001"
-# scikit-image's SIFT accepts only these upsampling factors.
 SIFT_UPSAMPLING_FACTORS = (1, 2, 4)
 
 
 def portable_path(path: str | Path) -> str:
-    """Return ``path`` as a string that works on macOS, Linux and Windows.
-
-    Paths inside the project folder are stored relative to it with forward
-    slashes, so saved models keep working on a teammate's machine; other paths
-    are stored absolute (with forward slashes).
-    """
+    """Return ``path`` as a string that works on macOS, Linux and Windows."""
     resolved = resolve_path(str(path).replace("\\", "/"))
     try:
         return resolved.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
@@ -57,11 +43,7 @@ def portable_path(path: str | Path) -> str:
 
 
 def resolve_record_path(path: str | Path) -> Path:
-    """Resolve a stored image or folder path on the current machine.
-
-    Accepts paths saved on Windows (``datasets\\x\\y.jpg``) or macOS/Linux,
-    relative to the project folder or absolute.
-    """
+    """Resolve a stored image or folder path on the current machine."""
     text = str(path)
     if "\\" in text and not Path(text).exists():
         text = text.replace("\\", "/")
@@ -158,8 +140,6 @@ def inspect_dataset_directory(dataset_dir: str | Path) -> dict[str, Any]:
             "test_counts": {c: len(test_map.get(c, [])) for c in class_names},
         }
 
-    # Check if root has a single nested wrapper folder
-    # (e.g. datasets/Caltech_101_subset/Caltech_101_subset)
     class_map = _collect_class_folders(root)
     if len(class_map) == 1:
         only_sub = root / next(iter(class_map.keys()))
@@ -169,7 +149,6 @@ def inspect_dataset_directory(dataset_dir: str | Path) -> dict[str, Any]:
             class_map = nested_map
 
     if not class_map:
-        # Check one level deeper if root only has subdirectories without direct images
         for sub in sorted(root.iterdir(), key=lambda p: p.name.lower()):
             if sub.is_dir() and not sub.name.startswith(".") and sub.name != "__MACOSX":
                 cand = _collect_class_folders(sub)
@@ -201,12 +180,7 @@ def load_visual_words_dataset(
     random_state: int = 0,
     max_images_per_class: int | None = None,
 ) -> dict[str, Any]:
-    """Load a visual-words dataset and split into train/test records before K-Means.
-
-    Supports both pre-split ``train/`` + ``test/`` directories and flat class-folder
-    datasets (such as ``Caltech_101_subset/butterfly``, ``dalmatian``, ``kangaroo``).
-    Only training records are used for codebook learning to prevent data leakage.
-    """
+    """Load a visual-words dataset and split into train/test records before K-Means."""
     info = inspect_dataset_directory(dataset_dir)
     root = Path(info["dataset_dir"])
     class_names: list[str] = list(info["class_names"])
@@ -275,7 +249,6 @@ def load_visual_words_dataset(
         if not all_records:
             raise ValueError(f"No valid images found in {root}.")
 
-        # sklearn needs at least one image per class on both sides of the split.
         counts = np.bincount(all_labels, minlength=len(class_names))
         n_total = len(all_records)
         n_test = math.ceil(float(test_size) * n_total)
@@ -297,8 +270,6 @@ def load_visual_words_dataset(
             train_records = list(tr_rec)
             test_records = list(te_rec)
         else:
-            # Per-class split for tiny datasets. A class with a single image goes
-            # to training only: putting it in both splits would leak it.
             for cname in class_names:
                 c_recs = [r for r in all_records if r["class_name"] == cname]
                 order = rng.permutation(len(c_recs))
@@ -330,11 +301,7 @@ def prepare_gray_image(
     image: Image.Image,
     descriptor_config: dict[str, Any] | None = None,
 ) -> Image.Image:
-    """Return the grayscale image descriptors are computed on.
-
-    Images smaller than the extractor's minimum side are upscaled so tiny
-    images still give descriptors.
-    """
+    """Return the grayscale image descriptors are computed on."""
     cfg = default_descriptor_config(**(descriptor_config or {}))
     gray_pil = image.convert("L")
     min_dim = MIN_IMAGE_SIZE[cfg["method"]]
@@ -350,20 +317,12 @@ def extract_local_descriptors_from_image(
     image: Image.Image,
     descriptor_config: dict[str, Any] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, Image.Image]:
-    """Extract local keypoints and float32 descriptors with ``detect_and_describe``.
-
-    Returns ``(keypoints, descriptors_float32, gray_pil_image)`` where ``keypoints``
-    has shape ``(N, 2)`` in ``(row, col)`` order and ``descriptors_float32`` has
-    shape ``(N, D)``. Descriptors are always computed on the grayscale image
-    (``grayscale`` is kept in the config only for older saved codebooks).
-    """
+    """Extract local keypoints and float32 descriptors with ``detect_and_describe``."""
     cfg = default_descriptor_config(**(descriptor_config or {}))
     max_kp = int(cfg["max_keypoints"])
     gray_pil = prepare_gray_image(image, cfg)
 
     if cfg["method"] == "SIFT":
-        # scikit-image defines c_dog for 3 scales per octave and rescales it for
-        # other n_scales itself, so OpenCV's contrastThreshold maps to c / 3.
         keypoints, descriptors = detect_and_describe(
             gray_pil,
             "SIFT",
@@ -415,9 +374,7 @@ def ensure_document_has_image(
     document: ImageDocument | None,
     image: Image.Image | None,
 ) -> None:
-    """Seed ``document.current`` when no image is loaded so ``MainWindow.run_tool``
-    displays the tool's output image instead of raising ``RuntimeError``.
-    """
+    """Seed ``document.current`` so ``MainWindow.run_tool`` can show the output image."""
     if document is not None and document.current is None and image is not None:
         document.original = image.copy()
         document.current = image.copy()
@@ -453,14 +410,7 @@ def build_codebook(
     dataset_dir: str | Path | None = None,
     progress_callback: Any | None = None,
 ) -> dict[str, Any]:
-    """Extract local descriptors from training images and build a K-Means codebook.
-
-    Follows Set 7.1:
-      - ``K = 10 * num_classes`` by default (``clusters_per_class * len(class_names)``)
-      - Stacks training descriptors with ``np.vstack``
-      - Fits ``MiniBatchKMeans(n_clusters=ncl, random_state=0).fit(descriptors)``
-      - Finds the representative image patch closest to each centre ``vw 0 .. vw K-1``
-    """
+    """Extract local descriptors from training images and build a K-Means codebook."""
     if not train_records:
         raise ValueError("train_records must not be empty.")
     if not class_names:
@@ -476,7 +426,6 @@ def build_codebook(
     )
 
     feature_descriptors: list[np.ndarray] = []
-    # Per descriptor: which training image it came from and its keypoint.
     source_image_parts: list[np.ndarray] = []
     keypoint_parts: list[np.ndarray] = []
     sample_keypoint_previews: list[dict[str, Any]] = []
@@ -523,7 +472,6 @@ def build_codebook(
     if progress_callback is not None:
         progress_callback(total_train, total_train, "Clustering visual words")
 
-    # Stack all training descriptors once (vstack in a loop copies quadratically).
     descriptors = np.concatenate(feature_descriptors, axis=0).astype(
         np.float32, copy=False
     )
@@ -560,7 +508,6 @@ def build_codebook(
     labels = np.asarray(kmeans.labels_, dtype=np.int64)
     cluster_counts = np.bincount(labels, minlength=k_clusters).astype(np.int64)
 
-    # Pre-compute per-training-image raw visual-word count histograms from labels
     train_raw_counts = np.zeros((len(train_records), k_clusters), dtype=np.int64)
     for idx, (s_off, e_off) in enumerate(image_descriptor_slices):
         if e_off > s_off:
@@ -568,8 +515,6 @@ def build_codebook(
                 labels[s_off:e_off], minlength=k_clusters
             )
 
-    # Representative descriptor per word: the member closest to its centroid.
-    # Sorting by (label, distance) puts each cluster's closest member first.
     own_dists = np.linalg.norm(descriptors - centroids[labels], axis=1)
     order = np.lexsort((own_dists, labels))
     first_of_label = np.searchsorted(labels[order], np.arange(k_clusters))
@@ -580,12 +525,10 @@ def build_codebook(
             best_index[w_idx] = order[first_of_label[w_idx]]
             best_dist[w_idx] = own_dists[best_index[w_idx]]
         else:
-            # Empty cluster: use the nearest descriptor overall.
             dists = np.linalg.norm(descriptors - centroids[w_idx], axis=1)
             best_index[w_idx] = int(np.argmin(dists))
             best_dist[w_idx] = float(dists[best_index[w_idx]])
 
-    # Crop the patches, opening each source image once.
     visual_word_patches = np.zeros((k_clusters, patch_size, patch_size), dtype=np.uint8)
     visual_word_sources: list[dict[str, Any]] = [{} for _ in range(k_clusters)]
     words_by_image: dict[int, list[int]] = {}
@@ -686,7 +629,6 @@ def render_codebook_visualization(codebook_bundle: dict[str, Any]) -> Image.Imag
         hspace=0.28,
     )
 
-    # Top-left: Sample training images with extracted keypoints (Slide 2 style)
     n_prev = min(len(previews), 10)
     if n_prev > 0:
         prev_cols = 5
@@ -726,7 +668,6 @@ def render_codebook_visualization(codebook_bundle: dict[str, Any]) -> Image.Imag
         )
         ax_empty.set_axis_off()
 
-    # Bottom-left: Cluster assignment frequency bar chart
     ax_bar = fig.add_subplot(outer[1, 0])
     indices = np.arange(k_words)
     ax_bar.bar(indices, counts, color="#2b6cb0", edgecolor="#1a365d", width=0.78)
@@ -742,7 +683,6 @@ def render_codebook_visualization(codebook_bundle: dict[str, Any]) -> Image.Imag
     ax_bar.set_xticklabels([f"vw {i}" for i in indices[::step_xtick]], fontsize=8)
     ax_bar.grid(axis="y", linestyle="--", alpha=0.35)
 
-    # Right column (spanning both rows): Visual Vocabulary Gallery (vw 0 .. vw K-1)
     max_display_words = min(k_words, 50)
     vw_cols = 5
     vw_rows = max(1, int(np.ceil(max_display_words / vw_cols)))
@@ -815,12 +755,7 @@ def save_codebook(
 def load_codebook(
     model_path_or_dir: str | Path = DEFAULT_VISUAL_WORDS_MODEL_DIR,
 ) -> dict[str, Any]:
-    """Load a persisted visual vocabulary codebook and its locked descriptor config.
-
-    The codebook ID is recomputed from ``codebook.npy``, the class names and the
-    descriptor configuration, so a codebook file that no longer matches its
-    metadata is rejected instead of silently pairing with stale histograms.
-    """
+    """Load a persisted visual vocabulary codebook and its locked descriptor config."""
     target = resolve_record_path(model_path_or_dir)
     if target.is_file():
         model_dir = target.parent
@@ -900,10 +835,7 @@ def find_latest_codebook_dir() -> Path:
 def build_and_save_codebook(
     parameters: dict[str, Any],
 ) -> tuple[dict[str, Any], dict[str, Path]]:
-    """Load the dataset, build the codebook and save it (no Tkinter access).
-
-    Runs in a worker thread behind ``run_with_progress``.
-    """
+    """Load the dataset, build the codebook and save it (no Tkinter access)."""
     random_state = int(parameters.get("random_state", 0))
     dataset = load_visual_words_dataset(
         parameters.get("dataset_dir", DEFAULT_DATASET_DIR),
@@ -945,14 +877,12 @@ def ask_codebook_construction_parameters(parent: tk.Misc) -> dict[str, Any] | No
     test_size_var = tk.DoubleVar(value=0.25)
     max_imgs_var = tk.IntVar(value=0)
 
-    # Descriptor config
     method_var = tk.StringVar(value="SIFT")
     max_kp_var = tk.IntVar(value=500)
     contrast_var = tk.DoubleVar(value=0.04)
     edge_var = tk.DoubleVar(value=10.0)
     sigma_var = tk.DoubleVar(value=1.6)
 
-    # K-Means config
     alg_var = tk.StringVar(value="MiniBatchKMeans")
     clusters_per_class_var = tk.IntVar(value=10)
     computed_k_var = tk.StringVar(value="30 (10 × 3 classes)")
@@ -981,7 +911,6 @@ def ask_codebook_construction_parameters(parent: tk.Misc) -> dict[str, Any] | No
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # Section A: Dataset Configuration
     ds_frame = ttk.LabelFrame(
         main,
         text="A. Dataset Configuration (Train/Test Split before K-Means)",
@@ -1030,7 +959,6 @@ def ask_codebook_construction_parameters(parent: tk.Misc) -> dict[str, Any] | No
         ds_frame, textvariable=max_imgs_var, from_=0, to=500, increment=10, width=8
     ).grid(row=2, column=3, sticky="w", padx=6, pady=3)
 
-    # Section B: Local Descriptor Extraction
     desc_frame = ttk.LabelFrame(
         main, text="B. Local Descriptor Extraction Configuration", padding=10
     )
@@ -1078,7 +1006,6 @@ def ask_codebook_construction_parameters(parent: tk.Misc) -> dict[str, Any] | No
         desc_frame, textvariable=sigma_var, from_=1.0, to=3.0, increment=0.1, width=8
     ).grid(row=2, column=1, sticky="w", padx=6, pady=3)
 
-    # Section C: K-Means Clustering Configuration
     km_frame = ttk.LabelFrame(
         main, text="C. K-Means Codebook Configuration (K = 10 × N_classes)", padding=10
     )
@@ -1141,7 +1068,6 @@ def ask_codebook_construction_parameters(parent: tk.Misc) -> dict[str, Any] | No
         km_frame, textvariable=n_init_var, from_=1, to=20, increment=1, width=8
     ).grid(row=3, column=3, sticky="w", padx=6, pady=3)
 
-    # Section D: Model Persistence
     out_frame = ttk.LabelFrame(main, text="D. Codebook Persistence", padding=10)
     out_frame.pack(fill="x", pady=(0, 10))
 

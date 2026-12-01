@@ -84,8 +84,6 @@ class YoloDetectionTests(unittest.TestCase):
         yd._MODEL_CACHE.clear()
         self._tmp.cleanup()
 
-    # -- weights, device and loading ---------------------------------------
-
     def test_list_weights_puts_default_first_and_finds_nested_files(self) -> None:
         (self.root / "blood" / "weights").mkdir(parents=True)
         (self.root / "blood" / "weights" / "best.pt").write_bytes(b"x")
@@ -149,8 +147,6 @@ class YoloDetectionTests(unittest.TestCase):
             for path, model in zip(paths[1:], models[1:]):
                 self.assertIs(yd.load_yolo_model(path), model)
 
-    # -- class names and filter --------------------------------------------
-
     def test_class_names_accepts_dict_or_list(self) -> None:
         self.assertEqual(yd.class_names(FakeYolo(names=NAMES)), NAMES)
         self.assertEqual(
@@ -165,8 +161,6 @@ class YoloDetectionTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             yd.parse_class_filter("person, dragon", NAMES)
         self.assertIn("dragon", str(ctx.exception))
-
-    # -- detection -----------------------------------------------------------
 
     def test_detect_sends_bgr_and_settings_and_sorts_by_confidence(self) -> None:
         image = Image.new("RGB", (32, 24), (200, 10, 50))
@@ -199,8 +193,6 @@ class YoloDetectionTests(unittest.TestCase):
         self.assertEqual(detections, [])
         self.assertEqual(model.calls[0][0].shape, (8, 10, 3))
 
-    # -- drawing -------------------------------------------------------------
-
     def test_class_colors_match_the_ultralytics_palette(self) -> None:
         self.assertEqual(yd.class_color(0), (4, 42, 255))
         self.assertEqual(yd.class_color(5), (255, 111, 221))
@@ -218,7 +210,6 @@ class YoloDetectionTests(unittest.TestCase):
         self.assertEqual(plain.getpixel((50, 100)), (4, 42, 255))
         self.assertEqual(plain.getpixel((100, 100)), (128, 128, 128))
         self.assertEqual(image.getpixel((50, 100)), 128)
-        # The label sits above the box, filled with the class colour.
         self.assertEqual(labelled.getpixel((51, 58)), (4, 42, 255))
         self.assertEqual(plain.getpixel((51, 58)), (128, 128, 128))
 
@@ -229,8 +220,6 @@ class YoloDetectionTests(unittest.TestCase):
         label_area = out[3:8, 14:40].reshape(-1, 3)
         pink = np.all(label_area == (255, 111, 221), axis=1).mean()
         self.assertGreater(pink, 0.3)
-
-    # -- tool ----------------------------------------------------------------
 
     def test_tool_is_registered_under_deep_learning(self) -> None:
         tools = [

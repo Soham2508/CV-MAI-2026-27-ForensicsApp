@@ -1,6 +1,6 @@
+from pathlib import Path
 import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -38,7 +38,6 @@ class ImageMatchingTests(unittest.TestCase):
         tool = matching_tools[0]
         self.assertEqual(tool.tool_id, "image_matching")
         self.assertEqual(tool.category, "Matching & Descriptors")
-        # Ensure it renders as a regular button, not a dropdown
         self.assertFalse(hasattr(tool, "menu_options"))
         self.assertTrue(tool.requires_image)
 

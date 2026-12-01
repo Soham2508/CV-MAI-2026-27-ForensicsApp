@@ -1,19 +1,4 @@
-"""Set 11 — U-Net semantic segmentation of hospital meal trays (TrayDataset).
-
-Shared by the app tool and ``notebooks/train_unet.ipynb``: the U-Net from the
-course notebook, data loading, the Dice coefficient, training, saving/loading a
-model folder and predicting a mask for any image.
-
-Two tasks:
-
-* ``binary``: food vs. not food (classes 5+ are food), as in the notebook,
-  with BCE + soft Dice loss.
-* ``multiclass``: all 43 classes (as on the slide), with cross-entropy + soft
-  Dice loss (notebook exercise 6).
-
-A model folder holds ``unet.pt`` (the state dict) and ``passport.json`` (task,
-classes, input size, architecture, training settings and metrics).
-"""
+"""Set 11 — U-Net semantic segmentation of hospital meal trays (TrayDataset)."""
 
 from __future__ import annotations
 
@@ -57,10 +42,8 @@ CLASS_NAMES = [
     "orangejuice", "water",
 ]  # fmt: skip
 BINARY_NAMES = ["not food", "food"]
-FIRST_FOOD = 5  # class index of 'meatball', the first food class
+FIRST_FOOD = 5
 
-# Notebook settings for the binary task; the multi-class task keeps the full
-# 256 × 416 resolution of the slide and a wider network for 43 classes.
 TASK_DEFAULTS: dict[str, dict[str, Any]] = {
     TASK_BINARY: {
         "size": (128, 208),
@@ -78,11 +61,6 @@ TASK_DEFAULTS: dict[str, dict[str, Any]] = {
     },
 }
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
-
-
-# ---------------------------------------------------------------------------
-# Data
-# ---------------------------------------------------------------------------
 
 
 def find_dir(root: str | Path, name: str) -> Path:
@@ -109,7 +87,7 @@ def pair_files(img_dir: str | Path, mask_dir: str | Path) -> list[tuple[Path, Pa
     imgs = list_images(img_dir)
     masks = {p.stem: p for p in list_images(mask_dir)}
     pairs = [(p, masks[p.stem]) for p in imgs if p.stem in masks]
-    if not pairs:  # names differ -> fall back to sorted order
+    if not pairs:
         pairs = list(zip(imgs, list_images(mask_dir)))
     return pairs
 
@@ -149,7 +127,6 @@ def _load_one_pair(
         if x.base is not None:
             x = x.copy()
     with Image.open(mp) as mim:
-        # NEAREST interpolation is essential for masks: no invented class values
         if mim.size != (w, h):
             mim = mim.resize((w, h), Image.NEAREST)
         m = np.asarray(mim)
@@ -201,19 +178,14 @@ def make_dataset(X: np.ndarray, Y: np.ndarray, task: str, augment: bool) -> Any:
         def __getitem__(self, i: int):
             x = torch.from_numpy(X[i]).permute(2, 0, 1).float() / 255.0
             if task == TASK_BINARY:
-                y = torch.from_numpy(Y[i]).float().unsqueeze(0)  # (1, H, W)
+                y = torch.from_numpy(Y[i]).float().unsqueeze(0)
             else:
-                y = torch.from_numpy(Y[i]).long()  # (H, W)
+                y = torch.from_numpy(Y[i]).long()
             if augment and random.random() < 0.5:
                 x, y = x.flip(-1), y.flip(-1)
             return x, y
 
     return TrayDataset()
-
-
-# ---------------------------------------------------------------------------
-# Model
-# ---------------------------------------------------------------------------
 
 
 def build_unet(in_ch: int = 3, out_ch: int = 1, base: int = 16) -> Any:
@@ -222,7 +194,6 @@ def build_unet(in_ch: int = 3, out_ch: int = 1, base: int = 16) -> Any:
     import torch.nn as nn
 
     def conv_block(cin: int, cout: int) -> nn.Sequential:
-        # Two 3x3 convolutions, each followed by BatchNorm and ReLU
         return nn.Sequential(
             nn.Conv2d(cin, cout, 3, padding=1, bias=False),
             nn.BatchNorm2d(cout),
@@ -236,20 +207,18 @@ def build_unet(in_ch: int = 3, out_ch: int = 1, base: int = 16) -> Any:
         def __init__(self) -> None:
             super().__init__()
             c1, c2, c3, c4 = base, base * 2, base * 4, base * 8
-            # Encoder
             self.enc1 = conv_block(in_ch, c1)
             self.enc2 = conv_block(c1, c2)
             self.enc3 = conv_block(c2, c3)
             self.pool = nn.MaxPool2d(2)
             self.bottleneck = conv_block(c3, c4)
-            # Decoder: upsample, concatenate the skip connection, then convolve
             self.up3 = nn.ConvTranspose2d(c4, c3, 2, stride=2)
             self.dec3 = conv_block(c3 * 2, c3)
             self.up2 = nn.ConvTranspose2d(c3, c2, 2, stride=2)
             self.dec2 = conv_block(c2 * 2, c2)
             self.up1 = nn.ConvTranspose2d(c2, c1, 2, stride=2)
             self.dec1 = conv_block(c1 * 2, c1)
-            self.head = nn.Conv2d(c1, out_ch, 1)  # one score per pixel and class
+            self.head = nn.Conv2d(c1, out_ch, 1)
 
         def forward(self, x):
             e1 = self.enc1(x)
@@ -316,11 +285,6 @@ def _release_device_memory(model: Any, device: str) -> None:
         pass
 
 
-# ---------------------------------------------------------------------------
-# Dice and losses
-# ---------------------------------------------------------------------------
-
-
 def dice_coef(pred: Any, target: Any, eps: float = 1e-6) -> Any:
     """Dice per image for ``(B, 1, H, W)`` tensors with values in [0, 1]."""
     inter = (pred * target).sum(dim=(1, 2, 3))
@@ -340,11 +304,7 @@ def binary_loss(logits: Any, target: Any) -> Any:
 
 
 def multiclass_loss(logits: Any, target: Any, eps: float = 1e-6) -> Any:
-    """Cross-entropy + (1 − soft Dice averaged over the classes in the batch).
-
-    Uses ``gather`` + ``scatter_add_`` to compute per-class intersection and
-    support without allocating a dense ``(B, C, H, W)`` one-hot tensor.
-    """
+    """Cross-entropy + (1 − soft Dice averaged over the classes in the batch)."""
     import torch
     import torch.nn.functional as F
 
@@ -425,11 +385,6 @@ class ClassCounts:
         return self.correct / self.pixels if self.pixels else 0.0
 
 
-# ---------------------------------------------------------------------------
-# Prediction and evaluation
-# ---------------------------------------------------------------------------
-
-
 def predict_batch(model: Any, x: Any, task: str, threshold: float = 0.5) -> Any:
     """Labels ``(B, H, W)`` for a batch of images ``(B, 3, H, W)`` in [0, 1]."""
     import torch
@@ -501,11 +456,7 @@ def _batch_binary_metrics(
 
 
 def score_predictions(pred: np.ndarray, Y: np.ndarray, task: str) -> dict[str, Any]:
-    """Binary: hard Dice and IoU per image (the notebook's evaluation).
-
-    Multi-class: Dice per class over all pixels, its mean, pixel accuracy and
-    the food-vs-not-food Dice of the same predictions (comparable to binary).
-    """
+    """Binary: hard Dice and IoU per image (the notebook's evaluation)."""
     if task == TASK_BINARY:
         dices, ious = _batch_binary_metrics(pred, Y)
         return {
@@ -544,11 +495,6 @@ def evaluate(
     return score_predictions(pred, Y, task)
 
 
-# ---------------------------------------------------------------------------
-# Training
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class TrainingRun:
     model: Any
@@ -581,9 +527,7 @@ def train_unet(
     max_images: int = 0,
     progress: Callable[[str], None] | None = None,
 ) -> TrainingRun:
-    """Train on ``XTrain``/``yTrain`` (keeping ``val_fraction`` for validation),
-    keep the epoch with the best validation score and evaluate on the test set.
-    """
+    """Train, keep the best validation epoch and evaluate on the test set."""
     import torch
 
     if task not in TASKS:
@@ -641,7 +585,6 @@ def train_unet(
                 device, non_blocking=non_blocking
             )
             y = y_raw.float().unsqueeze(1) if task == TASK_BINARY else y_raw.long()
-            # Vectorized random horizontal flip per sample in the batch
             flip_mask = torch.rand(len(x), device=device) < 0.5
             if flip_mask.any():
                 x = torch.where(flip_mask[:, None, None, None], x.flip(-1), x)
@@ -733,11 +676,6 @@ def _project_relative(path: str | Path) -> str:
         return str(path)
 
 
-# ---------------------------------------------------------------------------
-# Saving and loading
-# ---------------------------------------------------------------------------
-
-
 def save_model(model: Any, passport: dict[str, Any], folder: str | Path) -> Path:
     import torch
 
@@ -792,11 +730,6 @@ def load_model(folder: str | Path, device: str = "cpu") -> tuple[Any, dict[str, 
     return _MODEL_CACHE[key]
 
 
-# ---------------------------------------------------------------------------
-# Segmenting one image
-# ---------------------------------------------------------------------------
-
-
 def segment(
     model: Any,
     passport: dict[str, Any],
@@ -819,8 +752,7 @@ def segment(
 
 
 def ground_truth_path(image_path: str | Path | None) -> Path | None:
-    """The mask of a TrayDataset image: ``XTest/a.jpg`` → ``yTest/a.png`` and
-    ``images/a.jpg`` → ``masks/a.png``."""
+    """Return the ground-truth mask path for a TrayDataset image."""
     if image_path is None:
         return None
     path = Path(image_path)

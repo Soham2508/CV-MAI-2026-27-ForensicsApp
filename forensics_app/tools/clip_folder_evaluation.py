@@ -1,12 +1,4 @@
-"""Set 10 extra — evaluate CLIP zero-shot on a labelled folder.
-
-Each sub-folder is a class and its name is the class text (``hot_chocolate``
-becomes "hot chocolate"). Every template is evaluated on its own and, with
-several templates, as an ensemble, which answers the notebook's exercise
-"which prompts work best?". The best scheme gets a confusion matrix,
-per-class precision / recall / F1 and its worst mistakes; predictions are
-saved as CSV in ``outputs/set10_clip/``.
-"""
+"""Set 10 extra — evaluate CLIP zero-shot on a labelled folder."""
 
 from __future__ import annotations
 
@@ -25,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from forensics_app.core import ImageDocument
-from forensics_app.paths import PROJECT_ROOT
+from forensics_app.paths import CLIP_EVAL_DIR, PROJECT_ROOT
 from forensics_app.utils.background import run_with_progress
 
 from .base import ToolResult
@@ -101,7 +93,7 @@ def collect_dataset(
 class SchemeScore:
     name: str
     templates: list[str]
-    probabilities: np.ndarray  # (N, C)
+    probabilities: np.ndarray
     accuracy: float
     top_k_accuracy: float
 
@@ -375,18 +367,15 @@ def evaluation_details(
     return details
 
 
-# ---------------------------------------------------------------------------
-# Dialog
-# ---------------------------------------------------------------------------
-
-
 def ask_evaluation_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     dialog = tk.Toplevel(parent)
     dialog.title("CLIP Folder Evaluation")
     dialog.transient(parent)
     dialog.grab_set()
 
-    folder_var = tk.StringVar()
+    folder_var = tk.StringVar(
+        value=str(CLIP_EVAL_DIR) if CLIP_EVAL_DIR.is_dir() else ""
+    )
     max_var = tk.IntVar(value=0)
     model_var = tk.StringVar(value=DEFAULT_MODEL)
     device_var = tk.StringVar(value="auto")
@@ -481,11 +470,6 @@ def ask_evaluation_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
     parent.wait_window(dialog)
     return result
-
-
-# ---------------------------------------------------------------------------
-# Tool
-# ---------------------------------------------------------------------------
 
 
 def _evaluate_job(
