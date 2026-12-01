@@ -19,7 +19,7 @@ from forensics_app.tools import clip_zero_shot as cz
 
 try:
     from clip_fakes import BLUE, GREEN, RED, fake_clip, solid
-except ImportError:  # run from the project folder
+except ImportError:
     from tests.clip_fakes import BLUE, GREEN, RED, fake_clip, solid
 
 
@@ -84,7 +84,6 @@ class SearchTests(unittest.TestCase):
                 self.assertFalse(cached1)
                 self.assertEqual(model.images_embedded, 4)
 
-                # Clear RAM cache: reload comes from disk with zero forward passes.
                 cc._INDEX_CACHE.clear()
                 emb2, cached2 = cc.folder_embeddings(
                     model,
@@ -97,7 +96,6 @@ class SearchTests(unittest.TestCase):
                 self.assertEqual(model.images_embedded, 4)
                 np.testing.assert_allclose(emb1.numpy(), emb2.numpy(), atol=1e-6)
 
-                # Add 1 image and clear RAM: only the 1 new image is embedded.
                 cc._INDEX_CACHE.clear()
                 solid(GREEN).save(self.root / "extra_green.png")
                 new_paths = self.paths()
@@ -112,7 +110,6 @@ class SearchTests(unittest.TestCase):
                 self.assertEqual(model.images_embedded, 5)
                 self.assertEqual(len(emb3), 5)
 
-                # Corrupt disk cache file: recovers gracefully by re-embedding.
                 cc._INDEX_CACHE.clear()
                 for npz in cache_dir.glob("*.npz"):
                     npz.write_bytes(b"corrupt")
@@ -162,7 +159,7 @@ class EvaluationTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name) / "photos"
         for folder, colors in {
-            "cat": [RED, RED, BLUE],  # the blue "cat" is a mistake (owl)
+            "cat": [RED, RED, BLUE],
             "dog": [GREEN, GREEN],
             "baby_owl": [BLUE],
             "empty": [],
@@ -209,12 +206,11 @@ class EvaluationTests(unittest.TestCase):
             progress=lambda done, total: progress_updates.append((done, total)),
         )
         self.assertEqual(len(evaluation.schemes), 3)
-        # Single-pass text encoding: 3 classes x 2 templates = 6 prompts (not 12).
         self.assertEqual(len(model.texts), 6)
         self.assertEqual(progress_updates[-1], (6, 6))
         self.assertAlmostEqual(evaluation.best.accuracy, 5 / 6)
         self.assertEqual(evaluation.k, 2)
-        self.assertEqual(evaluation.matrix[1, 0], 1)  # cat predicted as owl
+        self.assertEqual(evaluation.matrix[1, 0], 1)
         errors = ce.mistakes(evaluation)
         self.assertEqual(len(errors), 1)
         self.assertEqual(evaluation.paths[errors[0][0]].parent.name, "cat")

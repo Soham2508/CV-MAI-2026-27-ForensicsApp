@@ -105,7 +105,7 @@ class MetricTests(unittest.TestCase):
         counts = uc.ClassCounts(4)
         counts.add(np.array([0, 0, 1, 1, 3]), np.array([0, 1, 1, 1, 2]))
         dice = counts.per_class_dice()
-        self.assertEqual(set(dice), {0, 1, 2})  # class 3 is not in the ground truth
+        self.assertEqual(set(dice), {0, 1, 2})
         self.assertAlmostEqual(dice[0], 2 / 3)
         self.assertAlmostEqual(dice[1], 0.8)
         self.assertEqual(dice[2], 0.0)
@@ -124,7 +124,6 @@ class MetricTests(unittest.TestCase):
         torch.manual_seed(7)
         base_logits = torch.randn(3, 12, 8, 10)
         target = torch.randint(0, 12, (3, 8, 10))
-        # Leave at least one class absent to exercise the present-class mask.
         target[target == 11] = 0
 
         a = base_logits.clone().requires_grad_(True)
@@ -229,12 +228,12 @@ class TrainingTests(unittest.TestCase):
 
             loaded_a = uc.load_model(dir_a)
             loaded_b = uc.load_model(dir_b)
-            self.assertIs(uc.load_model(dir_a), loaded_a)  # touch a -> b is LRU
+            self.assertIs(uc.load_model(dir_a), loaded_a)
             self.assertEqual(len(uc._MODEL_CACHE), 2)
             uc.load_model(dir_c)
             self.assertEqual(len(uc._MODEL_CACHE), 2)
-            self.assertIs(uc.load_model(dir_a), loaded_a)  # a stayed cached
-            self.assertIsNot(uc.load_model(dir_b), loaded_b)  # b was evicted
+            self.assertIs(uc.load_model(dir_a), loaded_a)
+            self.assertIsNot(uc.load_model(dir_b), loaded_b)
 
     def test_rejects_sizes_not_divisible_by_8(self) -> None:
         with self.assertRaises(ValueError):
@@ -283,6 +282,7 @@ class ToolTests(unittest.TestCase):
     def test_tool_is_registered(self) -> None:
         ids = [t.tool_id for t in build_tool_registry().all()]
         self.assertIn(us.UNetSegmentationTool.tool_id, ids)
+        self.assertEqual(us.UNetSegmentationTool.category, "Segmentation")
 
     def test_training_saves_a_model_and_shows_results(self) -> None:
         for task, result in self.trained.items():

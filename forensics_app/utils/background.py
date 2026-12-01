@@ -1,23 +1,4 @@
-"""Run slow jobs in a worker thread while the window stays responsive.
-
-Training a cascade, building eigenfaces (including the LFW download) and
-searching a folder used to run on the Tkinter thread, freezing the whole app
-with no feedback. ``run_with_progress`` runs such a job in a worker thread,
-shows a small progress window with the elapsed time, and returns the job's
-result (or re-raises its exception) on the main thread.
-
-The job must not touch Tkinter objects: read settings from widgets before
-calling, and update widgets after it returns. Figures must be rendered with
-``matplotlib.figure.Figure`` rather than pyplot.
-
-Python's cyclic garbage collector runs in whichever thread happens to be
-allocating. A closed dialog's StringVars or PhotoImages often survive in
-reference cycles (nested callbacks), so a collection inside the worker would
-finalise them off the Tk thread, and Tcl aborts the whole process ("main
-thread is not in main loop", "Tcl_AsyncDelete: async handler deleted by the
-wrong thread"). ``run_with_progress`` therefore collects on the main thread
-first and pauses automatic collection until the job has finished.
-"""
+"""Run slow jobs in a worker thread while the window stays responsive."""
 
 from __future__ import annotations
 
@@ -44,14 +25,7 @@ def run_with_progress(
     status: Callable[[], str] | None = None,
     **kwargs: Any,
 ) -> T:
-    """Run ``job(*args, **kwargs)`` in a worker thread behind a progress window.
-
-    Blocks the calling Tkinter code (like a modal dialog) while the event loop
-    keeps running, so the app keeps redrawing. Without a real Tk parent (for
-    example in unit tests), the job runs directly in the calling thread.
-    ``status``, if given, is polled on the main thread and its text shown under
-    the message (e.g. the current training epoch or batch count).
-    """
+    """Run ``job(*args, **kwargs)`` in a worker thread behind a progress window."""
     if not isinstance(parent, tk.Misc):
         return job(*args, **kwargs)
 
@@ -60,11 +34,9 @@ def run_with_progress(
     def worker() -> None:
         try:
             outcome["value"] = job(*args, **kwargs)
-        except BaseException as exc:  # re-raised on the main thread below
+        except BaseException as exc:
             outcome["error"] = exc
 
-    # Finalise dead Tkinter objects here, on the main thread, and keep the
-    # cyclic collector from running in the worker (see the module docstring).
     gc_was_enabled = gc.isenabled()
     gc.collect()
     gc.disable()
@@ -89,7 +61,6 @@ def run_with_progress(
             text="Please wait; this window closes when the job finishes.",
             foreground="#666666",
         ).pack(padx=18, pady=(0, 14))
-        # The job cannot be interrupted safely, so the window cannot be closed.
         dialog.protocol("WM_DELETE_WINDOW", lambda: None)
         bar.start(12)
         dialog.grab_set()
@@ -116,7 +87,6 @@ def run_with_progress(
             gc.enable()
     gc.collect()
 
-    # Give the modal grab back to the dialog that had it (e.g. a trainer window).
     if previous_grab is not None:
         try:
             if previous_grab.winfo_exists():

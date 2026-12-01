@@ -31,11 +31,7 @@ def apply_ski_filter(
     sigma: float = 1.0,
     mode: str = "per-channel",
 ) -> Image.Image:
-    """Apply a selected filter to an RGB image and return an RGB PIL image.
-
-    Per-channel mode filters each color plane independently. Direct mode passes
-    the complete RGB array to the selected scikit-image function.
-    """
+    """Apply a selected filter to an RGB image and return an RGB PIL image."""
     rgb = np.asarray(image.convert("RGB"))[:, :, :3]
     name = filter_name.lower().replace(" ", "_")
 

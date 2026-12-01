@@ -13,7 +13,6 @@ class CornerDetectionTests(unittest.TestCase):
     def _create_test_image(self) -> Image.Image:
         """Create a test image with distinct features."""
         arr = np.zeros((64, 64), dtype=np.uint8)
-        # Add isolated bright points for FAST and blocks for Harris
         arr[16, 16] = 255
         arr[16, 48] = 255
         arr[32:48, 32:48] = 255

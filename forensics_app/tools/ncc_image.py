@@ -31,22 +31,7 @@ def compute_normalized_cross_correlation(
     template: Image.Image,
     angle: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return grayscale image array and normalized cross-correlation map.
-
-    Parameters
-    ----------
-    image : PIL.Image.Image
-        Source image in which the template will be searched.
-    template : PIL.Image.Image
-        Template image to locate.
-    angle : float
-        Rotation angle in degrees to apply to the template (-180 to 180).
-
-    Returns
-    -------
-    tuple[np.ndarray, np.ndarray]
-        (image_array, correlation_map) where correlation_map has values in [-1.0, 1.0].
-    """
+    """Return grayscale image array and normalized cross-correlation map."""
     image_array, correlation, _ = _correlate_with_rotated_template(
         image, template, angle
     )
@@ -58,11 +43,7 @@ def _correlate_with_rotated_template(
     template: Image.Image,
     angle: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (image_array, correlation_map, rotated_template_array).
-
-    Computing all three together lets the thresholded view reuse the map and
-    the rotated template instead of computing them a second time.
-    """
+    """Return (image_array, correlation_map, rotated_template_array)."""
     if not math.isfinite(angle) or not -180 <= angle <= 180:
         raise ValueError("Rotation angle must be between -180 and 180 degrees.")
 
@@ -92,34 +73,7 @@ def superimpose_matches(
     color: tuple[int, int, int] = (255, 0, 0),
     point_radius: int = 5,
 ) -> Image.Image:
-    """Superimpose matching regions (correlation >= threshold) on the image.
-
-    Modes supported (referencing Set 3 superimposition techniques):
-    1. 'red' / 'red_on_gray': Red pixels on image (default).
-    2. 'transparent_red' / 'overlay': 50% semi-transparent red overlay.
-    3. 'dimmed' / 'darken': Darken background by 0.4 and highlight matches in white.
-    4. 'contours' / 'contour': Red boundary contour around matching regions.
-
-    Parameters
-    ----------
-    image : PIL.Image.Image
-        Base image to superimpose onto.
-    correlation : np.ndarray
-        Normalized cross-correlation map with same spatial dimensions as image.
-    threshold : float
-        Correlation threshold in [-1.0, 1.0].
-    mode : str
-        Superimposition style.
-    color : tuple[int, int, int]
-        RGB color tuple for overlay (default bright red (255, 0, 0)).
-    point_radius : int
-        Visual size in pixels to expand single-pixel detections for clarity.
-
-    Returns
-    -------
-    PIL.Image.Image
-        RGB image with matches superimposed.
-    """
+    """Superimpose matching regions (correlation >= threshold) on the image."""
     mask = correlation >= threshold
     rgb = np.asarray(image.convert("RGB")).copy()
 
@@ -165,31 +119,7 @@ def plot_template_matching(
     correlation: np.ndarray | None = None,
     template_array: np.ndarray | None = None,
 ) -> Image.Image:
-    """Plot rotated template and thresholded image side-by-side matching Set 4.2.
-
-    Parameters
-    ----------
-    image : PIL.Image.Image
-        Source image.
-    template : PIL.Image.Image
-        Template image to search for.
-    angle : float
-        Rotation angle in degrees.
-    threshold : float
-        Correlation threshold in [-1.0, 1.0].
-    superimpose_mode : str
-        Superimposition style (default 'red').
-    point_radius : int
-        Visual size in pixels of matching points (default 5).
-    correlation, template_array : np.ndarray, optional
-        A correlation map and rotated template already computed for these
-        inputs; when both are given they are reused instead of recomputed.
-
-    Returns
-    -------
-    PIL.Image.Image
-        Rendered figure showing 'Template' and 'Thresholded image'.
-    """
+    """Plot rotated template and thresholded image side-by-side matching Set 4.2."""
     if correlation is None or template_array is None:
         _, correlation, template_array = _correlate_with_rotated_template(
             image, template, angle
@@ -205,12 +135,10 @@ def plot_template_matching(
 
     fig, axes = plt.subplots(1, 2, figsize=(9.5, 5.0), dpi=100)
 
-    # Subplot 1: Template
     axes[0].imshow(template_array, cmap="gray")
     axes[0].set_title("Template")
     axes[0].axis("off")
 
-    # Subplot 2: Thresholded image
     axes[1].imshow(thresholded)
     axes[1].set_title("Thresholded image")
 
@@ -234,13 +162,7 @@ def normalized_cross_correlation(
     show_side_by_side: bool = False,
     point_radius: int = 5,
 ) -> Image.Image:
-    """Return a visualization of the normalized cross-correlation map or thresholded matches.
-
-    If threshold is None, returns a grayscale visualization of the correlation map (Set 4.1).
-    If threshold is specified (-1.0 <= threshold <= 1.0), returns an image with
-    matches superimposed in red (Set 4.2). If show_side_by_side is True, renders both
-    Template and Thresholded image side by side.
-    """
+    """Return a visualization of the NCC map or thresholded matches."""
     image_array, correlation = compute_normalized_cross_correlation(
         image, template, angle=angle
     )

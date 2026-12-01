@@ -69,7 +69,7 @@ class MaskingTool(ForensicsTool):
         return Image.fromarray(composite)
 
     def run(self, parent: tk.Misc, document: ImageDocument) -> ToolResult | None:
-        assert document.current is not None  # guarded by the main window
+        assert document.current is not None
 
         base_path = filedialog.askopenfilename(
             parent=parent,

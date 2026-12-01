@@ -1,6 +1,4 @@
-"""Unit tests for the Bag of Visual Words (Visual Vocabulary) pipeline tools:
-Codebook Construction, Histogram Construction, and Image Classification.
-"""
+"""Unit tests for the Bag of Visual Words pipeline tools."""
 
 from __future__ import annotations
 
@@ -55,13 +53,11 @@ def _make_synthetic_class_image(
     draw = ImageDraw.Draw(img)
 
     if class_kind == "butterfly":
-        # Symmetric diagonal crosses and bright spots
         for r in range(12, size - 12, 16):
             for c in range(12, size - 12, 16):
                 draw.line((c - 5, r - 5, c + 5, r + 5), fill=240, width=2)
                 draw.line((c - 5, r + 5, c + 5, r - 5), fill=240, width=2)
     elif class_kind == "dalmatian":
-        # High-contrast circular spots on bright background
         img = Image.fromarray(230 - base)
         draw = ImageDraw.Draw(img)
         for r in range(10, size - 10, 14):
@@ -70,7 +66,6 @@ def _make_synthetic_class_image(
                 jy = int(rng.integers(-2, 3))
                 draw.ellipse((c + jx - 4, r + jy - 4, c + jx + 4, r + jy + 4), fill=15)
     else:
-        # Kangaroo-like rectangular blocks and step edges
         for r in range(10, size - 14, 18):
             for c in range(10, size - 14, 18):
                 draw.rectangle((c, r, c + 9, r + 6), outline=250, fill=190)
@@ -103,7 +98,6 @@ class VisualVocabularyTests(unittest.TestCase):
             for cname in classes:
                 cdir = root / cname
                 cdir.mkdir(parents=True, exist_ok=True)
-                # Also create a hidden macOS resource file that must be ignored
                 (cdir / "._hidden.png").write_bytes(b"not_an_image")
                 for i in range(images_per_class):
                     seed += 1
@@ -146,12 +140,10 @@ class VisualVocabularyTests(unittest.TestCase):
             self.assertEqual(len(ds_flat["train_records"]), 9)
             self.assertEqual(len(ds_flat["test_records"]), 3)
 
-            # Verify no overlap between train and test paths (no data leakage)
             train_paths = {r["path"] for r in ds_flat["train_records"]}
             test_paths = {r["path"] for r in ds_flat["test_records"]}
             self.assertTrue(train_paths.isdisjoint(test_paths))
 
-            # Verify pre-split layout
             presplit_dir = Path(tmp) / "presplit_ds"
             self._populate_synthetic_dataset(
                 presplit_dir, images_per_class=3, pre_split=True
@@ -210,7 +202,6 @@ class VisualVocabularyTests(unittest.TestCase):
                 dataset_dir=ds_dir,
             )
 
-            # K = 10 * 3 classes = 30
             self.assertEqual(bundle["codebook"].shape, (30, 128))
             self.assertEqual(bundle["visual_word_patches"].shape[0], 30)
             self.assertEqual(len(bundle["cluster_counts"]), 30)
@@ -245,10 +236,10 @@ class VisualVocabularyTests(unittest.TestCase):
         )
         descriptors = np.array(
             [
-                [0.1, -0.1, 0.0, 0.0],  # closest to word 0
-                [9.8, 0.2, 0.0, 0.0],  # closest to word 1
-                [10.2, -0.1, 0.0, 0.0],  # closest to word 1
-                [0.0, 9.5, 0.0, 0.0],  # closest to word 2
+                [0.1, -0.1, 0.0, 0.0],
+                [9.8, 0.2, 0.0, 0.0],
+                [10.2, -0.1, 0.0, 0.0],
+                [0.0, 9.5, 0.0, 0.0],
             ],
             dtype=np.float32,
         )
@@ -280,14 +271,13 @@ class VisualVocabularyTests(unittest.TestCase):
         )
         descriptors = np.array(
             [
-                [0.1, -0.1, 0.0, 0.0],  # closest to word 0
-                [9.8, 0.2, 0.0, 0.0],  # closest to word 1
-                [10.2, -0.1, 0.0, 0.0],  # closest to word 1
-                [0.0, 9.5, 0.0, 0.0],  # closest to word 2
+                [0.1, -0.1, 0.0, 0.0],
+                [9.8, 0.2, 0.0, 0.0],
+                [10.2, -0.1, 0.0, 0.0],
+                [0.0, 9.5, 0.0, 0.0],
             ],
             dtype=np.float32,
         )
-        # Test 1: soft assignment with k_nearest=1 equals hard assignment
         words, dists, weights_k1 = assign_descriptors_to_words_soft(
             descriptors, codebook, k_nearest=1
         )
@@ -303,18 +293,14 @@ class VisualVocabularyTests(unittest.TestCase):
         )
         np.testing.assert_allclose(weights_k1, expected_hard_weights)
 
-        # Test 2: soft assignment with k_nearest=2 distributes probability over 2 words
         _, _, weights_k2 = assign_descriptors_to_words_soft(
             descriptors, codebook, sigma=5.0, k_nearest=2
         )
         np.testing.assert_allclose(np.sum(weights_k2, axis=1), np.ones(4, dtype=np.float32))
-        # Word 1 should have highest weight for descriptor 1 and 2
         self.assertGreater(weights_k2[1, 1], weights_k2[1, 0])
         self.assertGreater(weights_k2[2, 1], weights_k2[2, 0])
-        # Each row should have exactly 1 zero weight because k_nearest=2 out of 3 centroids
         self.assertEqual(np.sum(weights_k2 == 0.0), 4)
 
-        # Test 3: empty descriptors
         empty_words, empty_dists, empty_weights = assign_descriptors_to_words_soft(
             np.empty((0, 4), dtype=np.float32), codebook
         )
@@ -360,7 +346,6 @@ class VisualVocabularyTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match"):
                 load_histogram_dataset(cb_dir, expected_codebook_id="incompatible_id")
 
-            # Batch generation with soft assignment
             soft_hist_out = build_and_save_histogram_datasets(
                 loaded_cb, assignment="soft", normalization="l1"
             )
@@ -385,7 +370,6 @@ class VisualVocabularyTests(unittest.TestCase):
         """Verify Linear SVM, RBF SVM, K-NN, and Random Forest classifier training."""
         rng = np.random.default_rng(42)
         class_names = ["butterfly", "dalmatian", "kangaroo"]
-        # Construct separable synthetic 15-bin histograms for 3 classes (6 per class)
         X_train = np.zeros((18, 15), dtype=np.float32)
         y_train = np.repeat([0, 1, 2], 6).astype(np.int64)
         for i, cls_id in enumerate(y_train):
@@ -415,15 +399,12 @@ class VisualVocabularyTests(unittest.TestCase):
             ds_dir = self._populate_synthetic_dataset(
                 Path(tmp) / "ds", images_per_class=2
             )
-            # 6 images at 25 % gives 2 test images for 3 classes: sklearn's
-            # stratified split would raise, so the per-class split is used.
             ds = load_visual_words_dataset(ds_dir, test_size=0.25, random_state=0)
             train_paths = {r["path"] for r in ds["train_records"]}
             test_paths = {r["path"] for r in ds["test_records"]}
             self.assertTrue(train_paths.isdisjoint(test_paths))
             self.assertEqual(len(train_paths) + len(test_paths), 6)
 
-            # A class with a single image goes to training only.
             single = Path(tmp) / "single"
             for i, cname in enumerate(("butterfly", "dalmatian", "kangaroo")):
                 cdir = single / cname
@@ -488,22 +469,18 @@ class VisualVocabularyTests(unittest.TestCase):
             norms = np.linalg.norm(rebuilt["X_train"], axis=1)
             np.testing.assert_allclose(norms[norms > 0], 1.0, rtol=1e-5)
 
-            # A codebook file that no longer matches its metadata is rejected.
             np.save(cb_dir / "codebook.npy", loaded_cb["codebook"] + 1.0)
             with self.assertRaisesRegex(ValueError, "does not match its metadata"):
                 load_codebook(cb_dir)
 
     def test_end_to_end_visual_vocabulary_tools_pipeline(self) -> None:
-        """Verify end-to-end execution of CodebookConstructionTool,
-        HistogramConstructionTool, and ImageClassificationTool.
-        """
+        """Run the codebook, histogram and classification tools end to end."""
         with tempfile.TemporaryDirectory() as tmp:
             ds_dir = self._populate_synthetic_dataset(
                 Path(tmp) / "ds", images_per_class=4
             )
             model_dir = Path(tmp) / "model_001"
 
-            # Stage 1: Codebook Construction Tool (with no image initially loaded)
             doc_cb = ImageDocument()
             self.assertIsNone(doc_cb.current)
             cb_tool = CodebookConstructionTool()
@@ -528,7 +505,6 @@ class VisualVocabularyTests(unittest.TestCase):
             self.assertIsNotNone(doc_cb.current)
             self.assertEqual(cb_res.details["Visual words"], 12)
 
-            # Stage 2: Histogram Construction Tool (with no image initially loaded)
             doc_hist = ImageDocument()
             self.assertIsNone(doc_hist.current)
             hist_tool = HistogramConstructionTool()
@@ -549,7 +525,6 @@ class VisualVocabularyTests(unittest.TestCase):
             self.assertIsNotNone(doc_hist.current)
             self.assertIn("X_train shape", hist_res.details)
 
-            # Stage 3: Image Classification Tool (with no image initially loaded)
             doc_clf = ImageDocument()
             self.assertIsNone(doc_clf.current)
             query_img = _make_synthetic_class_image("kangaroo", seed=999)
@@ -574,7 +549,6 @@ class VisualVocabularyTests(unittest.TestCase):
             self.assertIn("Top probability", clf_res.details)
             self.assertTrue(str(clf_res.details["Top probability"]).startswith("p("))
 
-            # Verify persisted classifier and train_raw_counts can be reloaded
             loaded_cb = load_codebook(model_dir)
             self.assertIsNotNone(loaded_cb.get("train_raw_counts"))
             loaded_clf = load_classifier(

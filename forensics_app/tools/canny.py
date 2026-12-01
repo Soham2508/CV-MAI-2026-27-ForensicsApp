@@ -59,11 +59,9 @@ class CannyTool(ForensicsTool):
 
         assert document.current is not None
 
-        # Canny expects a single-channel image.
         gray = document.current.convert("L")
         pixels = np.asarray(gray, dtype=np.float32) / 255.0
 
-        # The result is a Boolean array: True where an edge was found.
         edges = canny(
             pixels,
             sigma=parameters["sigma"],
@@ -71,7 +69,6 @@ class CannyTool(ForensicsTool):
             high_threshold=parameters["high"],
         )
 
-        # Convert True/False to white/black pixels for the app display.
         output = Image.fromarray(edges.astype(np.uint8) * 255)
 
         return ToolResult(

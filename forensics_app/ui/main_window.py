@@ -20,7 +20,7 @@ OPEN_TYPES = [
     ("All files", "*.*"),
 ]
 SAVE_TYPES = [("PNG image", "*.png"), ("JPEG image", "*.jpg"), ("TIFF image", "*.tiff")]
-SIDEBAR_SCROLL_UNIT = 20  # pixels per scroll unit of the tool list
+SIDEBAR_SCROLL_UNIT = 20
 
 
 def touchpad_delta_y(delta: int) -> int:
@@ -115,9 +115,6 @@ class MainWindow:
 
         tool_panel = ttk.Frame(sidebar, style="Sidebar.TFrame")
         tool_panel.pack(fill="both", expand=True)
-        # A canvas asks for ~380 px by default, more than the sidebar has; with
-        # a small requested width and the scrollbar packed first, the scrollbar
-        # always keeps its space.
         self.sidebar_canvas = tk.Canvas(
             tool_panel,
             background="#eef1f5",
@@ -158,7 +155,6 @@ class MainWindow:
             self.root.bind_all("<Option-MouseWheel>", self._on_sidebar_mousewheel)
         self._tk_major = int(float(self.root.tk.call("info", "tclversion")))
         if self._tk_major >= 9:
-            # Tk 9 sends trackpad scrolling as <TouchpadScroll>, not <MouseWheel>.
             self.root.bind_all("<TouchpadScroll>", self._on_sidebar_touchpad)
 
         for category, tools in self.registry.categories():
@@ -256,7 +252,6 @@ class MainWindow:
             x = getattr(event, "x_root", None)
             y = getattr(event, "y_root", None)
 
-            # On macOS Aqua, root coordinates may be 0/None in MouseWheel events.
             if (x is None or y is None or (x == 0 and y == 0)) and hasattr(
                 canvas, "winfo_pointerx"
             ):
@@ -289,8 +284,6 @@ class MainWindow:
         delta = getattr(event, "delta", 0)
 
         if getattr(self, "_tk_major", 8) >= 9 and num not in (4, 5):
-            # Tk 9 reports wheel deltas like Windows on every platform and its
-            # own widgets scroll -delta / 4 pixels.
             self._scroll_sidebar_pixels(-delta / 4)
             return "break"
 
@@ -299,8 +292,6 @@ class MainWindow:
         elif num == 5:
             units = 1
         elif sys.platform == "darwin":
-            # On macOS (Aqua), event.delta is fine-grained and not a multiple of 120.
-            # Negative delta scrolls down, which requires positive units.
             units = -int(delta)
             if units == 0 and delta:
                 units = -1 if delta > 0 else 1
@@ -382,7 +373,7 @@ class MainWindow:
                 if run_action is None:
                     raise ValueError(f"{tool.title} does not support menu actions.")
                 result = run_action(self.root, self.document, action)
-        except Exception as error:  # keep one student feature from crashing the shell
+        except Exception as error:
             messagebox.showerror(f"{tool.title} failed", str(error), parent=self.root)
             self.status.set(f"Error in {tool.title}.")
             return
@@ -392,7 +383,7 @@ class MainWindow:
         if result.image is not None:
             try:
                 self.document.apply(result.image)
-            except Exception as error:  # never lose a finished result silently
+            except Exception as error:
                 messagebox.showerror(
                     f"{tool.title}: could not show the result",
                     str(error),

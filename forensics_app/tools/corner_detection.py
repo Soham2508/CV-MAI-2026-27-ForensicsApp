@@ -45,7 +45,6 @@ def detect_corners(
     if method == "FAST":
         response = corner_fast(gray, n=12, threshold=fast_threshold)
     else:
-        # Extend the boundary so Harris does not see an artificial black frame.
         padding = math.ceil(4 * harris_sigma) + 1
         padded = np.pad(gray, padding, mode="edge")
         response = corner_harris(padded, method="k", k=0.05, sigma=harris_sigma)

@@ -1,10 +1,4 @@
-"""Tool 2 — Face Detection (Static Image) and Shared Detector Backend.
-
-Provides the common ``FaceDetector`` abstraction, ``YuNetDetector`` (ONNX via
-``cv2.FaceDetectorYN``), ``ViolaJonesDetector`` (custom Haar+AdaBoost XML or
-OpenCV/scikit-image cascade XML), and shared overlay rendering reused by both
-static-image and live webcam face detection tools.
-"""
+"""Tool 2 — Face Detection (Static Image) and Shared Detector Backend."""
 
 from __future__ import annotations
 
@@ -97,8 +91,6 @@ def ensure_yunet_model(model_path: str | Path | None = None) -> Path:
 
     target = resolve_path(model_path) if model_path else DEFAULT_YUNET_MODEL_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    # Download to a temporary file and only rename it into place once it is
-    # complete, so an interrupted download is never mistaken for the model.
     partial = target.with_name(target.name + ".part")
     try:
         with urllib.request.urlopen(
@@ -136,9 +128,7 @@ class FaceDetector(ABC):
 
     @abstractmethod
     def detect(self, image: Image.Image | np.ndarray) -> list[dict[str, Any]]:
-        """Detect faces and return a list of shared detection dicts:
-        ``{"bbox": (x, y, width, height), "confidence": ..., "landmarks": ...}``.
-        """
+        """Detect faces and return a list of bbox/confidence/landmarks dicts."""
         raise NotImplementedError
 
 
@@ -230,13 +220,7 @@ def _group_overlapping_boxes(
     min_neighbors: int = 3,
     iou_threshold: float = 0.3,
 ) -> list[tuple[int, int, int, int]]:
-    """Group nearby candidate windows and apply non-maximum suppression.
-
-    Starting from the highest-scoring unused window, every unused window whose
-    IoU with it is at least ``iou_threshold`` joins its group. A group with at
-    least ``min_neighbors`` windows is reported as its average box; otherwise
-    only the seed window is discarded. IoU is computed for all windows at once.
-    """
+    """Group nearby candidate windows and apply non-maximum suppression."""
     if not boxes:
         return []
     if min_neighbors <= 1 and len(boxes) == 1:
@@ -273,11 +257,7 @@ def _group_overlapping_boxes(
 def _feature_rects(
     clf: HaarLikeFeature,
 ) -> list[tuple[int, int, int, int, int]]:
-    """Return a Haar feature's rectangles as (top, left, bottom, right, sign).
-
-    Matches ``HaarLikeFeature.get_score_batch`` exactly, so whole-image
-    evaluation gives the same scores as evaluating one window at a time.
-    """
+    """Return a Haar feature's rectangles as (top, left, bottom, right, sign)."""
     r, c = clf.top_left
     w, h = clf.width, clf.height
     if clf.type == FeatureType.TWO_VERTICAL:
@@ -318,13 +298,7 @@ def _evaluate_cascade_windows(
     cols: np.ndarray,
     threshold_offset: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Run every window whose top-left is (rows[i], cols[i]) through the cascade.
-
-    All windows still alive are scored together, stage by stage, so early
-    rejection is kept while Python overhead no longer grows with the window
-    count. Returns the indices of windows passing every stage and the summed
-    stage scores of all windows (same values as ``evaluate_window``).
-    """
+    """Run every window whose top-left is (rows[i], cols[i]) through the cascade."""
     alive = np.arange(len(rows))
     total = np.zeros(len(rows), dtype=np.float64)
     for stage in model.stages:
@@ -385,7 +359,6 @@ class ViolaJonesDetector(FaceDetector):
             )
         if chosen and chosen.exists() and chosen.is_file():
             self.model_path = chosen
-            # First check if it's our custom Viola-Jones XML cascade
             try:
                 self._custom_model = ViolaJonesCascadeModel.load_xml(chosen)
                 self._backend_kind = "custom_viola_jones"
@@ -393,7 +366,6 @@ class ViolaJonesDetector(FaceDetector):
             except ValueError:
                 pass
 
-            # Next check if cv2.CascadeClassifier is available in this OpenCV build
             if hasattr(cv2, "CascadeClassifier"):
                 cascade = cv2.CascadeClassifier(str(chosen))
                 if not cascade.empty():
@@ -401,7 +373,6 @@ class ViolaJonesDetector(FaceDetector):
                     self._backend_kind = "cv2_cascade"
                     return
 
-            # Next check scikit-image Cascade XML loader
             try:
                 self._skimage_cascade = SkimageCascade(str(chosen))
                 self._backend_kind = "skimage_cascade"
@@ -409,7 +380,6 @@ class ViolaJonesDetector(FaceDetector):
             except Exception as exc:
                 raise ValueError(f"Could not load cascade XML {chosen}: {exc}") from exc
 
-        # If default custom XML exists on disk, load it
         if DEFAULT_CASCADE_XML.exists():
             try:
                 self._custom_model = ViolaJonesCascadeModel.load_xml(
@@ -421,7 +391,6 @@ class ViolaJonesDetector(FaceDetector):
             except ValueError:
                 pass
 
-        # Fallback to scikit-image's built-in frontal face cascade XML
         builtin_xml = skimage_data.lbp_frontal_face_cascade_filename()
         self._skimage_cascade = SkimageCascade(builtin_xml)
         self.model_path = Path(builtin_xml)
@@ -459,7 +428,6 @@ class ViolaJonesDetector(FaceDetector):
         candidate_scores: list[float] = []
 
         scale = max(1.0, max(min_w / win_w, min_h / win_h))
-        # Limit number of pyramid levels for responsiveness
         while int(win_w * scale) <= min(img_w, max_w) and int(win_h * scale) <= min(
             img_h, max_h
         ):
@@ -632,7 +600,6 @@ def draw_face_detections(
                 else list(landmarks)
             )
             for px, py in pts:
-                # Blue circle in BGR: (255, 0, 0) -> renders as blue in RGB
                 cv2.circle(bgr, (int(px), int(py)), 4, (255, 0, 0), -1)
 
     if fps is not None:
@@ -715,14 +682,12 @@ def ask_face_detection_parameters(
         value=yunet_default if detector_var.get() == "YuNet" else vj_default
     )
 
-    # YuNet parameters
     conf_var = tk.DoubleVar(value=0.60)
     nms_var = tk.DoubleVar(value=0.30)
     topk_var = tk.IntVar(value=5000)
     show_landmarks_var = tk.BooleanVar(value=True)
     show_conf_var = tk.BooleanVar(value=True)
 
-    # Viola–Jones parameters
     scale_factor_var = tk.DoubleVar(value=1.10)
     min_neighbors_var = tk.IntVar(value=3)
     min_size_var = tk.IntVar(value=24)
@@ -732,7 +697,6 @@ def ask_face_detection_parameters(
     main_frame = ttk.Frame(dialog, padding=12)
     main_frame.pack(fill="both", expand=True)
 
-    # Detector selection & model path
     top_frame = ttk.LabelFrame(main_frame, text="Detector & Model Path", padding=10)
     top_frame.pack(fill="x", pady=(0, 8))
 
@@ -768,7 +732,6 @@ def ask_face_detection_parameters(
         row=1, column=2, pady=4
     )
 
-    # YuNet parameters frame
     yunet_frame = ttk.LabelFrame(main_frame, text="YuNet Parameters", padding=10)
     yunet_frame.pack(fill="x", pady=(0, 8))
 
@@ -849,7 +812,6 @@ def ask_face_detection_parameters(
         variable=show_conf_var,
     ).grid(row=4, column=0, columnspan=3, sticky="w", pady=2)
 
-    # Viola–Jones parameters frame
     vj_frame = ttk.LabelFrame(
         main_frame, text="Viola–Jones / Haar Cascade Parameters", padding=10
     )

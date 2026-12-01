@@ -1,12 +1,4 @@
-"""Set 8.2 — Load Pretrained CNN Model, View Passport & Classify Images.
-
-Loads a trained CNN (``weights.pt`` + ``passport.json``) or an off-the-shelf
-ImageNet-1K pretrained backbone, displays its full Model Passport, and performs
-classification on:
-  1. An individual image from the held-out test set
-  2. A group (or full batch) of images from the held-out test set
-  3. A completely new image (currently open canvas image or browsed file)
-"""
+"""Set 8.2 — Load Pretrained CNN Model, View Passport & Classify Images."""
 
 from __future__ import annotations
 
@@ -432,7 +424,6 @@ def ask_cnn_classification_parameters(
     main = ttk.Frame(dialog, padding=10)
     main.pack(fill="both", expand=True)
 
-    # 1. Load Pretrained Model
     top = ttk.LabelFrame(main, text="1. Load Pretrained CNN Model", padding=8)
     top.pack(fill="x", pady=(0, 6))
     top.columnconfigure(1, weight=1)
@@ -467,7 +458,6 @@ def ask_cnn_classification_parameters(
     )
     dev_combo.grid(row=2, column=3, sticky="w", pady=2)
 
-    # 2. Model Passport Viewer
     passport_frame = ttk.LabelFrame(main, text="2. Model Passport", padding=6)
     passport_frame.pack(fill="both", expand=True, pady=(0, 6))
 
@@ -492,7 +482,6 @@ def ask_cnn_classification_parameters(
         passport_text.insert("1.0", text)
         passport_text.configure(state="disabled")
 
-    # 3. Classification Target (Individual, Group, New Image)
     cls_frame = ttk.LabelFrame(
         main,
         text="3. Classification Target (Held-out Test Set or Completely New Image)",
@@ -619,14 +608,13 @@ def ask_cnn_classification_parameters(
 
         photo = ImageTk.PhotoImage(im_copy)
         lbl = ttk.Label(win, image=photo)
-        lbl.image = photo  # keep reference alive
+        lbl.image = photo
         lbl.pack(padx=8, pady=8)
 
     ttk.Button(passport_frame, text="View Curves", command=_show_training_curves).pack(
         side="bottom", anchor="e", pady=(4, 0)
     )
 
-    # Classification target radio rows
     ttk.Radiobutton(
         cls_frame,
         text="Held-out test image (individual):",
@@ -682,7 +670,6 @@ def ask_cnn_classification_parameters(
         row=3, column=2, sticky="w", pady=2
     )
 
-    # Preview readout
     prev_bar = ttk.Frame(cls_frame)
     prev_bar.grid(row=4, column=0, columnspan=3, sticky="ew", pady=(6, 2))
     headline_font = tkfont.nametofont("TkDefaultFont").copy()

@@ -1,12 +1,4 @@
-"""Set 9.1 — YOLO Object Detection (pretrained Ultralytics models).
-
-Runs an Ultralytics YOLO detector on the open image and draws every detected
-box with its class name and confidence. The default model is YOLO11n
-pretrained on COCO (80 classes), kept in ``models/yolo/pretrained/`` and
-downloaded on first use; any other ``.pt`` weights under ``models/yolo/`` (or
-chosen with Browse) can be used instead. Ultralytics and PyTorch are imported
-only when a model is loaded.
-"""
+"""Set 9.1 — YOLO Object Detection (pretrained Ultralytics models)."""
 
 from __future__ import annotations
 
@@ -37,7 +29,6 @@ DEFAULT_IMAGE_SIZE = 640
 DEVICES = ("auto", "cpu", "mps", "cuda")
 MAX_LISTED_DETECTIONS = 30
 
-# Ultralytics' class palette (same colours as ``Results.plot()``), RGB hex.
 CLASS_PALETTE = (
     "042AFF",
     "0BDBEB",
@@ -62,16 +53,8 @@ CLASS_PALETTE = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Weights discovery, device and model loading
-# ---------------------------------------------------------------------------
-
-
 def list_yolo_weights(root: str | Path = YOLO_MODELS_DIR) -> list[Path]:
-    """Return the default weights followed by every other ``.pt`` under ``root``.
-
-    The default YOLO11n weights are listed even when not downloaded yet.
-    """
+    """Return the default weights followed by every other ``.pt`` under ``root``."""
     root = Path(root)
     found = sorted(root.rglob("*.pt")) if root.is_dir() else []
     default = DEFAULT_WEIGHTS
@@ -124,7 +107,6 @@ def _import_yolo() -> Any:
     return YOLO
 
 
-# Recently loaded models, keyed by (path, modification time); oldest evicted first.
 _MODEL_CACHE: dict[tuple[str, int], Any] = {}
 MODEL_CACHE_SIZE = 3
 
@@ -140,10 +122,7 @@ def is_model_cached(path: str | Path) -> bool:
 
 
 def load_yolo_model(path: str | Path) -> Any:
-    """Load YOLO weights (cached until the file changes).
-
-    Missing pretrained weights in ``models/yolo/pretrained/`` are downloaded.
-    """
+    """Load YOLO weights (cached until the file changes)."""
     path = Path(path)
     if not path.is_file() and not is_downloadable(path):
         raise FileNotFoundError(f"YOLO weights not found:\n{path}")
@@ -194,11 +173,6 @@ def parse_class_filter(text: str, names: dict[int, str]) -> list[int] | None:
     return sorted(set(ids))
 
 
-# ---------------------------------------------------------------------------
-# Detection
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Detection:
     """One predicted box in original image pixels (x1, y1, x2, y2)."""
@@ -227,13 +201,9 @@ def detect_objects(
     device: str = "cpu",
     classes: list[int] | None = None,
 ) -> tuple[list[Detection], dict[str, Any]]:
-    """Run the detector on an image and return the detections and timings.
-
-    Detections are sorted by decreasing confidence.
-    """
+    """Run the detector on an image and return the detections and timings."""
     started = time.perf_counter()
     rgb = image.convert("RGB")
-    # Ultralytics reads NumPy arrays as BGR (OpenCV order).
     bgr = np.ascontiguousarray(np.asarray(rgb)[..., ::-1])
     results = model.predict(
         bgr,
@@ -276,11 +246,6 @@ def count_by_class(detections: list[Detection]) -> list[tuple[str, int]]:
     return Counter(d.name for d in detections).most_common()
 
 
-# ---------------------------------------------------------------------------
-# Drawing
-# ---------------------------------------------------------------------------
-
-
 def class_color(class_id: int) -> tuple[int, int, int]:
     """Return the RGB colour Ultralytics uses for a class id."""
     hex_color = CLASS_PALETTE[int(class_id) % len(CLASS_PALETTE)]
@@ -295,7 +260,7 @@ def _text_color(rgb: tuple[int, int, int]) -> tuple[int, int, int]:
 def _load_font(size: int) -> Any:
     try:
         return ImageFont.load_default(size=size)
-    except TypeError:  # Pillow < 10.1 has a single fixed-size font
+    except TypeError:
         return ImageFont.load_default()
 
 
@@ -306,10 +271,7 @@ def draw_detections(
     show_labels: bool = True,
     show_confidence: bool = True,
 ) -> Image.Image:
-    """Return a copy of the image with boxes and labels drawn in class colours.
-
-    Line width and font size scale with the image size.
-    """
+    """Return a copy of the image with boxes and labels drawn in class colours."""
     output = image.convert("RGB")
     draw = ImageDraw.Draw(output)
     width = max(2, round((output.width + output.height) / 2 * 0.003))
@@ -326,7 +288,6 @@ def draw_detections(
         text_w, text_h = right - left, bottom - top
         pad = max(2, width)
         label_h = text_h + 2 * pad
-        # Above the box when there is room, otherwise inside its top edge.
         ly = y1 - label_h if y1 - label_h >= 0 else y1
         lx = min(max(0.0, x1), max(0.0, output.width - text_w - 2 * pad))
         draw.rectangle((lx, ly, lx + text_w + 2 * pad, ly + label_h), fill=color)
@@ -337,11 +298,6 @@ def draw_detections(
             font=font,
         )
     return output
-
-
-# ---------------------------------------------------------------------------
-# Dialog
-# ---------------------------------------------------------------------------
 
 
 def ask_yolo_detection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
@@ -366,7 +322,6 @@ def ask_yolo_detection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # A. Model --------------------------------------------------------------------
     model_box = ttk.LabelFrame(main, text="A. Model weights", padding=10)
     model_box.pack(fill="x", pady=(0, 8))
     combo = ttk.Combobox(
@@ -396,7 +351,6 @@ def ask_yolo_detection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     status_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
     model_box.columnconfigure(0, weight=1)
 
-    # B. Detection settings ---------------------------------------------------------
     settings = ttk.LabelFrame(main, text="B. Detection settings", padding=10)
     settings.pack(fill="x", pady=(0, 8))
     rows = (
@@ -423,7 +377,6 @@ def ask_yolo_detection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
         row=5, column=1, sticky="w", padx=6
     )
 
-    # C. Display ----------------------------------------------------------------------
     display = ttk.LabelFrame(main, text="C. Display", padding=10)
     display.pack(fill="x", pady=(0, 8))
     ttk.Checkbutton(display, text="Draw class labels", variable=labels_var).grid(
@@ -433,7 +386,6 @@ def ask_yolo_detection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
         display, text="Show confidence in labels", variable=conf_text_var
     ).grid(row=0, column=1, sticky="w", padx=(12, 0))
 
-    # Buttons -------------------------------------------------------------------------
     buttons = ttk.Frame(main)
     buttons.pack(fill="x", pady=(4, 0))
     result: dict[str, Any] | None = None
@@ -492,11 +444,6 @@ def ask_yolo_detection_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
     parent.wait_window(dialog)
     return result
-
-
-# ---------------------------------------------------------------------------
-# Tool
-# ---------------------------------------------------------------------------
 
 
 def _detect_job(

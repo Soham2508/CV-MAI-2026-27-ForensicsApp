@@ -1,9 +1,4 @@
-"""Tool 3 — Webcam Face Detection.
-
-Reuses the shared detection backend and configuration from Tool 2 to run live
-face detection on a webcam stream using a background worker thread and Tkinter's
-``after()`` mechanism to render annotated frames directly in the central canvas.
-"""
+"""Tool 3 — Webcam Face Detection."""
 
 from __future__ import annotations
 
@@ -128,9 +123,6 @@ class WebcamDetectionController:
         self._latest_fps: float = 0.0
         self._latest_proc_ms: float = 0.0
         self._captured_result: ToolResult | None = None
-        # Tkinter is not thread-safe: the capture thread never touches Tk
-        # objects. The UI loop (main thread) copies the overlay options here,
-        # and the worker reports errors and new frames through these fields.
         self._overlay: dict[str, bool] = {}
         self._worker_error: str | None = None
         self._frame_seq = 0
@@ -148,17 +140,14 @@ class WebcamDetectionController:
         self.camera_var = tk.StringVar(value="0")
         self.resolution_var = tk.StringVar(value="640x480")
 
-        # YuNet params
         self.conf_var = tk.DoubleVar(value=0.60)
         self.nms_var = tk.DoubleVar(value=0.30)
         self.topk_var = tk.IntVar(value=5000)
 
-        # Viola–Jones params
         self.scale_factor_var = tk.DoubleVar(value=1.10)
         self.min_neighbors_var = tk.IntVar(value=3)
         self.min_size_var = tk.IntVar(value=24)
 
-        # Overlay checkboxes
         self.show_boxes_var = tk.BooleanVar(value=True)
         self.show_landmarks_var = tk.BooleanVar(value=True)
         self.show_conf_var = tk.BooleanVar(value=True)
@@ -173,7 +162,6 @@ class WebcamDetectionController:
         left_col = ttk.Frame(container)
         left_col.pack(side="left", fill="y", padx=(0, 12))
 
-        # A. Configuration
         cfg_frame = ttk.LabelFrame(left_col, text="A. Configuration", padding=10)
         cfg_frame.pack(fill="x", pady=(0, 8))
 
@@ -222,7 +210,6 @@ class WebcamDetectionController:
             width=14,
         ).grid(row=3, column=1, sticky="w", padx=6, pady=3)
 
-        # Dynamic detection parameters
         self.yunet_frame = ttk.LabelFrame(left_col, text="YuNet Parameters", padding=8)
         self.yunet_frame.pack(fill="x", pady=(0, 8))
         ttk.Label(self.yunet_frame, text="Confidence threshold:").grid(
@@ -297,7 +284,6 @@ class WebcamDetectionController:
             width=7,
         ).grid(row=2, column=1, sticky="w", padx=6, pady=2)
 
-        # Display overlay options
         overlay_frame = ttk.LabelFrame(left_col, text="Overlay Options", padding=8)
         overlay_frame.pack(fill="x", pady=(0, 8))
         ttk.Checkbutton(
@@ -319,7 +305,6 @@ class WebcamDetectionController:
             overlay_frame, text="Show FPS", variable=self.show_fps_var
         ).pack(anchor="w")
 
-        # Right column: Live webcam preview & B. Controls
         right_col = ttk.Frame(container)
         right_col.pack(side="left", fill="both", expand=True)
 
@@ -513,7 +498,7 @@ class WebcamDetectionController:
                     self._latest_fps = fps_ema
                     self._latest_proc_ms = out["processing_time_ms"]
                     self._frame_seq += 1
-        except Exception as exc:  # e.g. a detector error on one frame
+        except Exception as exc:
             with self._lock:
                 self._worker_error = f"Webcam detection stopped: {exc}"
         finally:
@@ -538,14 +523,11 @@ class WebcamDetectionController:
             self.btn_start.configure(state="normal")
             self.btn_stop.configure(state="disabled")
 
-        # Redraw only when the worker has produced a new frame.
         if frame is not None and seq != self._shown_seq:
             self._shown_seq = seq
-            # Render in central application canvas
             if self.central_view is not None:
                 self.central_view.show(frame)
 
-            # Render in dialog preview canvas
             cw = max(1, self.preview_canvas.winfo_width())
             ch = max(1, self.preview_canvas.winfo_height())
             preview = frame.copy()
@@ -693,7 +675,6 @@ class WebcamFaceDetectionTool(ForensicsTool):
         test_frame: Image.Image | np.ndarray | None = None,
         parameters: dict[str, Any] | None = None,
     ) -> ToolResult | None:
-        # Support headless single-frame execution for automated testing
         if test_frame is not None:
             params = parameters or {}
             det_type = params.get("detector_type", "YuNet")

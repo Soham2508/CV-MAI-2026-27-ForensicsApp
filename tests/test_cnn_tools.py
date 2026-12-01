@@ -1,6 +1,4 @@
-"""Unit tests for Set 8 CNN Classification tools:
-CNNTrainerTool (8.1), CNNClassificationTool (8.2), and CNNFeatureProjectionTool (8.3).
-"""
+"""Unit tests for the CNN trainer, classification and feature projection tools."""
 
 from __future__ import annotations
 
@@ -127,7 +125,6 @@ class CNNToolsTests(unittest.TestCase):
             ds_dir = _populate_dataset(tmp / "dataset", images_per_class=8)
             model_dir = tmp / "models" / "cnn_test_001"
 
-            # Set 8.1: Train & Save weights + passport
             doc_train = ImageDocument()
             train_res = CNNTrainerTool().run(
                 None,
@@ -164,7 +161,6 @@ class CNNToolsTests(unittest.TestCase):
             self.assertIn("Preprocessing Instructions", passport_txt)
             self.assertIn("Training History", passport_txt)
 
-            # Set 8.2: Individual held-out test image
             doc_ind = ImageDocument()
             ind_res = CNNClassificationTool().run(
                 None,
@@ -181,7 +177,6 @@ class CNNToolsTests(unittest.TestCase):
             self.assertIn("Predicted class", ind_res.details)
             self.assertIn("True class", ind_res.details)
 
-            # Set 8.2: Group of held-out test images
             doc_grp = ImageDocument()
             grp_res = CNNClassificationTool().run(
                 None,
@@ -199,7 +194,6 @@ class CNNToolsTests(unittest.TestCase):
             self.assertEqual(grp_res.details["Images classified"], 6)
             self.assertIn("Group accuracy", grp_res.details)
 
-            # Set 8.2: Completely new image (on canvas and as file)
             new_img = _make_synthetic_rgb("stripes", seed=999)
             new_path = tmp / "brand_new.png"
             new_img.save(new_path)
@@ -220,7 +214,6 @@ class CNNToolsTests(unittest.TestCase):
             self.assertIsNotNone(new_res)
             self.assertNotIn("True class", new_res.details)
 
-            # Set 8.3: Extract & save test features, reload, and project (t-SNE & UMAP)
             feat_out = extract_and_save_test_features(
                 model_source="saved",
                 model_dir=model_dir,

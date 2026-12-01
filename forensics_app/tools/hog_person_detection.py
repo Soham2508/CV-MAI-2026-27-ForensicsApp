@@ -22,7 +22,6 @@ IMAGE_TYPES = [
 BOX_COLORS = ("Red", "Green", "Blue", "Yellow", "Cyan", "Magenta", "White")
 EUCLIDEAN_BOX_COLOR = "Red"
 COSINE_BOX_COLOR = "Blue"
-# Fast path: how many best windows per score are re-scored exactly.
 SHORTLIST_SIZE = 48
 
 
@@ -58,15 +57,7 @@ def _shortlist_with_scene_hog(
     cells_per_block: int,
     shortlist_size: int,
 ) -> np.ndarray:
-    """Return indices of the windows most likely to score best.
-
-    HOG is computed once for the whole scene and each window's descriptor is
-    read from the block grid. This is close to, but not bit-identical with,
-    computing HOG on the cropped window (scikit-image zeroes the gradient on
-    an image's border rows and columns), so it is only used to shortlist
-    windows; the shortlist is then scored exactly. A window that is not on the
-    cell grid gets its best score over the surrounding cell-aligned offsets.
-    """
+    """Return indices of the windows most likely to score best."""
     window_height, window_width = window_size
     blocks_down = window_height // pixels_per_cell - cells_per_block + 1
     blocks_across = window_width // pixels_per_cell - cells_per_block + 1
@@ -119,14 +110,7 @@ def detect_with_hog(
     cells_per_block: int,
     step_size: int,
 ) -> dict[str, object]:
-    """Return the best sliding-window locations using two HOG similarity scores.
-
-    When the step is a multiple of the cell size (the default: step 8 with
-    8-pixel cells), windows are first shortlisted from one scene-wide HOG and
-    only the shortlist is scored exactly. The winning windows and their
-    reported scores are the exact per-window HOG results. Any other step, or a
-    scene with few windows, scores every window exactly.
-    """
+    """Return the best sliding-window locations using two HOG similarity scores."""
     scene_gray = np.asarray(scene.convert("L"), dtype=np.float32) / 255.0
     template_gray = np.asarray(template.convert("L"), dtype=np.float32) / 255.0
 
@@ -178,8 +162,6 @@ def detect_with_hog(
     else:
         candidates = np.arange(len(locations))
 
-    # Candidates are scored in the original window order, so ties resolve to
-    # the first window exactly as argmin/argmax over all windows would.
     scores = {int(i): exact_scores(int(i)) for i in sorted(candidates)}
     euclidean_index = min(scores, key=lambda i: (scores[i][0], i))
     cosine_index = min(scores, key=lambda i: (-scores[i][1], i))

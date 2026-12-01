@@ -1,17 +1,4 @@
-"""Set 10.1 — CLIP zero-shot classification.
-
-CLIP embeds the image and one sentence per class (a prompt template filled with
-the class text) in a shared space; the scaled cosine similarities, passed
-through a softmax, give one probability per class. The classes are just text,
-so any number of classes with any wording can be used without training.
-
-Modes:
-
-* **Classify**: one bar chart; several templates are averaged (prompt
-  ensembling, as in the CLIP paper).
-* **Compare templates**: one chart per template plus their ensemble.
-* **Compare models**: the same prompts with several CLIP models.
-"""
+"""Set 10.1 — CLIP zero-shot classification."""
 
 from __future__ import annotations
 
@@ -60,7 +47,6 @@ MODES = {
 }
 
 DEFAULT_TEMPLATE = "a photo of a {}."
-# Prompt ensembling as in the CLIP paper: average the text embeddings per class.
 ENSEMBLE_TEMPLATES = (
     "a photo of a {}.",
     "a close-up photo of a {}.",
@@ -92,11 +78,6 @@ LABEL_EXAMPLES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 BAR_COLOR = "#3b6ea8"
 TOP_COLOR = "#2f855a"
-
-
-# ---------------------------------------------------------------------------
-# Classification
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -152,10 +133,7 @@ def classify(
     templates: list[str],
     device: str = "cpu",
 ) -> ZeroShotResult:
-    """Return a probability and a cosine similarity for every label.
-
-    With several templates the class embeddings are averaged (ensembling).
-    """
+    """Return a probability and a cosine similarity for every label."""
     _check_labels(labels)
     started = time.perf_counter()
     image_emb = embed_images(model, processor, [image], device)
@@ -225,11 +203,6 @@ def compare_models(
     return panels
 
 
-# ---------------------------------------------------------------------------
-# Figures
-# ---------------------------------------------------------------------------
-
-
 def template_caption(templates: list[str]) -> str:
     if len(templates) == 1:
         return f'template: "{templates[0]}"'
@@ -246,7 +219,7 @@ def _bars(ax: Any, result: ZeroShotResult, order: list[str], title: str) -> None
     ax.set_xlabel("probability")
     ax.set_title(title, fontsize=10)
     for i, value in enumerate(values):
-        if value > 0.85:  # inside the bar end, so it never overlaps the frame
+        if value > 0.85:
             ax.text(
                 value - 0.02,
                 i,
@@ -307,11 +280,6 @@ def render_comparison(
     return figure_to_image(fig)
 
 
-# ---------------------------------------------------------------------------
-# Details
-# ---------------------------------------------------------------------------
-
-
 def result_details(
     result: ZeroShotResult, model_name: str, device: str
 ) -> dict[str, Any]:
@@ -343,11 +311,6 @@ def comparison_details(
     return details
 
 
-# ---------------------------------------------------------------------------
-# Dialog
-# ---------------------------------------------------------------------------
-
-
 def ask_clip_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     dialog = tk.Toplevel(parent)
     dialog.title("CLIP Zero-Shot Classification")
@@ -365,7 +328,6 @@ def ask_clip_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # A. Mode ------------------------------------------------------------------------
     mode_box = ttk.LabelFrame(main, text="A. What to do", padding=10)
     mode_box.pack(fill="x", pady=(0, 8))
     for i, (key, text) in enumerate(MODES.items()):
@@ -373,7 +335,6 @@ def ask_clip_parameters(parent: tk.Misc) -> dict[str, Any] | None:
             row=i // 2, column=i % 2, sticky="w", padx=(0, 16)
         )
 
-    # B. Model -----------------------------------------------------------------------
     model_box = ttk.LabelFrame(main, text="B. Model", padding=10)
     model_box.pack(fill="x", pady=(0, 8))
     combo = ttk.Combobox(
@@ -406,7 +367,6 @@ def ask_clip_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     combo.bind("<<ComboboxSelected>>", refresh)
     combo.bind("<FocusOut>", refresh)
 
-    # C. Classes and prompts -----------------------------------------------------------
     text_box = ttk.LabelFrame(main, text="C. Classes and prompts", padding=10)
     text_box.pack(fill="both", expand=True, pady=(0, 8))
     ttk.Label(text_box, text="Load example:").grid(row=0, column=0, sticky="w")
@@ -463,14 +423,12 @@ def ask_clip_parameters(parent: tk.Misc) -> dict[str, Any] | None:
 
     example_combo.bind("<<ComboboxSelected>>", load_example)
 
-    # D. Options ---------------------------------------------------------------------
     options = ttk.LabelFrame(main, text="D. Options", padding=10)
     options.pack(fill="x", pady=(0, 8))
     ttk.Label(options, text="Image title (optional):").grid(row=0, column=0, sticky="w")
     ttk.Entry(options, textvariable=title_var, width=30).grid(
         row=0, column=1, columnspan=5, sticky="w", padx=6
     )
-    # Buttons ------------------------------------------------------------------------
     buttons = ttk.Frame(main)
     buttons.pack(fill="x", pady=(4, 0))
     result: dict[str, Any] | None = None
@@ -511,11 +469,6 @@ def ask_clip_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
     parent.wait_window(dialog)
     return result
-
-
-# ---------------------------------------------------------------------------
-# Tool
-# ---------------------------------------------------------------------------
 
 
 def _loader(parameters: dict[str, Any]) -> Loader:
@@ -642,7 +595,7 @@ class ClipZeroShotTool(ForensicsTool):
 
     tool_id = "clip_zero_shot"
     title = "CLIP Zero-Shot"
-    category = "Deep Learning"
+    category = "Vision-Language"
     description = (
         "Classify the image into any classes you type, without training "
         "(also compares prompt templates and models), search a folder with a "

@@ -85,7 +85,6 @@ class DescriptorExtractionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Choose ORB or SIFT"):
             extract_descriptors(image, method="SURF")
 
-        # ORB parameter validation
         for bad_count in (0, -10, 5.5):  # type: ignore[arg-type]
             with self.assertRaisesRegex(ValueError, "keypoint count"):
                 extract_descriptors(image, method="ORB", n_keypoints=bad_count)
@@ -94,7 +93,6 @@ class DescriptorExtractionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "FAST threshold"):
                 extract_descriptors(image, method="ORB", fast_threshold=bad_thresh)
 
-        # SIFT parameter validation
         for bad_octaves in (0, -2, 3.5):  # type: ignore[arg-type]
             with self.assertRaisesRegex(ValueError, "octave count"):
                 extract_descriptors(image, method="SIFT", n_octaves=bad_octaves)
@@ -107,7 +105,6 @@ class DescriptorExtractionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "sigma_min"):
                 extract_descriptors(image, method="SIFT", sigma_min=bad_sigma)
 
-        # Image size validation
         small_image = Image.new("L", (31, 31))
         with self.assertRaisesRegex(ValueError, "at least 32 by 32"):
             extract_descriptors(small_image, method="ORB")

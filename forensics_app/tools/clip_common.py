@@ -1,8 +1,4 @@
-"""Shared CLIP code for the Set 10 tools: loading, embeddings and helpers.
-
-Weights come from Hugging Face and are cached in ``models/clip/`` on first use.
-``transformers`` and PyTorch are imported only when they are needed.
-"""
+"""Shared CLIP code for the Set 10 tools: loading, embeddings and helpers."""
 
 from __future__ import annotations
 
@@ -39,15 +35,9 @@ EXIF_ORIENTATION_TAG = 274
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
-# Set on every chart these tools return, so a re-run uses the photo instead.
 CHART_MARKER = "forensics_clip_chart"
 
 ProgressCallback = Callable[[int, int], None]
-
-
-# ---------------------------------------------------------------------------
-# Device and model loading
-# ---------------------------------------------------------------------------
 
 
 def _available_accelerator() -> str:
@@ -194,13 +184,7 @@ def loading_message(names: list[str], device: str) -> str:
     return "Loading CLIP…\n"
 
 
-# ---------------------------------------------------------------------------
-# Embeddings
-# ---------------------------------------------------------------------------
-
-
 def _as_tensor(output: Any) -> Any:
-    # Newer transformers versions may return an output object instead of a tensor.
     import torch
 
     return output if torch.is_tensor(output) else output.pooler_output
@@ -257,11 +241,7 @@ def embed_image_paths(
     batch_size: int | None = None,
     progress: ProgressCallback | None = None,
 ) -> Any:
-    """Stream images from disk in batches with overlapped CPU decoding.
-
-    Peak memory is bounded to at most two batches of decoded images instead of
-    holding the whole folder in RAM at once.
-    """
+    """Stream images from disk in batches with overlapped CPU decoding."""
     import torch
 
     bs = batch_size if batch_size is not None else _default_image_batch_size(device)
@@ -340,12 +320,7 @@ def template_and_ensemble_embeddings(
     templates: list[str],
     device: str = "cpu",
 ) -> tuple[list[Any], Any]:
-    """Encode every ``(label, template)`` prompt once and derive both views.
-
-    Returns ``(per_template, ensemble)``, where ``per_template[t]`` has shape
-    ``(C, D)`` for template ``t`` and ``ensemble`` is the L2-normalised mean
-    across all templates, also shape ``(C, D)``.
-    """
+    """Encode every ``(label, template)`` prompt once and derive both views."""
     import torch.nn.functional as F
 
     flat = [p for group in build_prompts(labels, templates) for p in group]
@@ -367,11 +342,7 @@ def class_embeddings(
     templates: list[str],
     device: str = "cpu",
 ) -> Any:
-    """One normalised embedding per class, averaged over the templates.
-
-    Averaging normalised sentence embeddings is the CLIP paper's prompt
-    ensembling; with one template it is just that sentence's embedding.
-    """
+    """One normalised embedding per class, averaged over the templates."""
     _, ensemble = template_and_ensemble_embeddings(
         model, processor, labels, templates, device
     )
@@ -388,11 +359,6 @@ def softmax_probabilities(similarities: Any, scale: float) -> np.ndarray:
     logits -= logits.max(axis=-1, keepdims=True)
     exp = np.exp(logits)
     return exp / exp.sum(axis=-1, keepdims=True)
-
-
-# ---------------------------------------------------------------------------
-# Shared folder embedding cache (in-memory LRU + incremental on-disk cache)
-# ---------------------------------------------------------------------------
 
 
 def _path_entries(
@@ -486,12 +452,7 @@ def folder_embeddings(
     progress: ProgressCallback | None = None,
     use_disk_cache: bool | None = None,
 ) -> tuple[Any, bool]:
-    """Return embeddings for ``paths`` and whether every item came from cache.
-
-    Uses a shared in-memory LRU cache across Search and Evaluation, plus an
-    incremental on-disk cache under ``models/clip/index_cache/`` for real
-    PyTorch models so adding or editing files only embeds the changed images.
-    """
+    """Return embeddings for ``paths`` and whether every item came from cache."""
     import torch
 
     entries = _path_entries(paths, stats)
@@ -541,16 +502,8 @@ def folder_embeddings(
     return emb, from_cache
 
 
-# ---------------------------------------------------------------------------
-# Input parsing
-# ---------------------------------------------------------------------------
-
-
 def parse_labels(text: str) -> list[str]:
-    """Return the class texts: one per line, or comma-separated on a single line.
-
-    Blank entries and repeats (case-insensitive) are dropped, order is kept.
-    """
+    """Return the class texts: one per line, or comma-separated on a single line."""
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
     if len(lines) == 1 and "," in lines[0]:
         lines = [part.strip() for part in lines[0].split(",")]
@@ -584,11 +537,6 @@ def _unique(items: list[str]) -> list[str]:
             seen.add(item.lower())
             out.append(item)
     return out
-
-
-# ---------------------------------------------------------------------------
-# Images, folders and figures
-# ---------------------------------------------------------------------------
 
 
 def scan_images(

@@ -1,15 +1,4 @@
-"""Set 9.3 — Blood Cell Detection (trained YOLO11n, ground truth vs predictions).
-
-Loads a YOLO model trained in ``notebooks/train_yolo.ipynb`` (exported to
-``models/yolo/<model>/`` with ``best.pt`` and ``passport.json``), runs it on the
-open image or a chosen file and draws the ground-truth boxes (dashed) and the
-predictions (solid, class colours) on the same image. When a YOLO label file is
-found for the image, predictions are matched to the ground truth per class and
-false positives and missed cells are marked and counted. A whole folder of
-labelled images can be evaluated at once (per-class precision and recall, the
-hardest images, a CSV per model), unmatched cells cut by the image border can be
-left out of the counts, and both exported models can be compared side by side.
-"""
+"""Set 9.3 — Blood Cell Detection (trained YOLO11n, ground truth vs predictions)."""
 
 from __future__ import annotations
 
@@ -55,11 +44,6 @@ DEFAULT_MATCH_IOU = 0.5
 FALLBACK_COLORS = ("#2a78d6", "#eb6834", "#1baf7a", "#6250d6", "#d8458f")
 GT_DASH_COLORS = ((255, 255, 255), (31, 31, 30))
 TAG_BACKGROUND = (31, 31, 30)
-
-
-# ---------------------------------------------------------------------------
-# Exported models
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -162,11 +146,6 @@ def passport_summary(info: YoloModelInfo) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Ground truth
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class GroundTruthBox:
     """One labelled box in image pixels (x1, y1, x2, y2)."""
@@ -177,11 +156,7 @@ class GroundTruthBox:
 
 
 def find_label_file(image_path: str | Path | None) -> Path | None:
-    """Return the YOLO label file of an image, or ``None``.
-
-    Looks in the sibling ``labels/`` folder when the image is inside an
-    ``images/`` folder, then next to the image.
-    """
+    """Return the YOLO label file of an image, or ``None``."""
     if image_path is None:
         return None
     image_path = Path(image_path)
@@ -222,11 +197,6 @@ def read_yolo_labels(
     return boxes
 
 
-# ---------------------------------------------------------------------------
-# Matching
-# ---------------------------------------------------------------------------
-
-
 def box_iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Return the IoU matrix of (N, 4) and (M, 4) boxes (x1, y1, x2, y2)."""
     a = np.asarray(a, dtype=float).reshape(-1, 4)
@@ -245,13 +215,9 @@ def box_iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 @dataclass(frozen=True)
 class MatchResult:
-    """Indices of matched pairs, false positives and missed ground-truth boxes.
+    """Indices of matched pairs, false positives and missed ground-truth boxes."""
 
-    Unmatched boxes cut by the image border are listed as ignored instead when
-    border ignoring is on.
-    """
-
-    matches: list[tuple[int, int, float]]  # (detection, ground truth, IoU)
+    matches: list[tuple[int, int, float]]
     false_positives: list[int]
     missed: list[int]
     ignored_detections: list[int] = field(default_factory=list)
@@ -275,13 +241,7 @@ def match_detections(
     image_size: tuple[int, int] | None = None,
     border_margin: float = 0.0,
 ) -> MatchResult:
-    """Match detections to ground truth per class (greedy by confidence).
-
-    Each detection, in decreasing confidence, takes the unmatched box of its
-    class with the highest IoU if it reaches ``iou_threshold``. With a
-    ``border_margin`` > 0, unmatched detections and labels that touch the image
-    border are ignored rather than counted as false positives or missed.
-    """
+    """Match detections to ground truth per class (greedy by confidence)."""
     det_boxes = np.array([d.box for d in detections], dtype=float).reshape(-1, 4)
     gt_boxes = np.array([g.box for g in ground_truth], dtype=float).reshape(-1, 4)
     gt_cls = np.array([g.class_id for g in ground_truth], dtype=int)
@@ -322,11 +282,7 @@ def match_summary(
     match: MatchResult,
     names: list[str],
 ) -> dict[str, dict[str, float]]:
-    """Return per-class and overall counts, precision and recall.
-
-    Ignored (border) boxes are counted separately and left out of the
-    ground-truth and prediction totals.
-    """
+    """Return per-class and overall counts, precision and recall."""
     rows: dict[str, dict[str, float]] = {}
     keys = list(range(len(names))) + [None]
     for c in keys:
@@ -365,11 +321,6 @@ def counts_row(tp: int, fp: int, missed: int, ignored: int = 0) -> dict[str, flo
         "recall": recall,
         "f1": f1,
     }
-
-
-# ---------------------------------------------------------------------------
-# Drawing
-# ---------------------------------------------------------------------------
 
 
 def _dashed_rectangle(
@@ -424,11 +375,7 @@ def draw_ground_truth_and_predictions(
     mark_errors: bool = True,
     show_confidence: bool = False,
 ) -> Image.Image:
-    """Return the image with dashed ground truth and solid predicted boxes.
-
-    False positives are drawn thicker with an "FP" tag and missed ground-truth
-    boxes get a "missed" tag.
-    """
+    """Return the image with dashed ground truth and solid predicted boxes."""
     output = image.convert("RGB")
     draw = ImageDraw.Draw(output)
     unit = max(1, round((output.width + output.height) / 2 / 400))
@@ -509,11 +456,6 @@ def image_grid(panels: list[tuple[str, Image.Image]], columns: int = 2) -> Image
             (x + 4, y + title_h // 2), title, fill=(31, 31, 30), font=font, anchor="lm"
         )
     return canvas
-
-
-# ---------------------------------------------------------------------------
-# Detection job
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -618,11 +560,6 @@ def _evaluate_job(
         evaluate_image(info, image, label_path, parameters, models.get(info.name))
         for info in infos
     ]
-
-
-# ---------------------------------------------------------------------------
-# Folder evaluation
-# ---------------------------------------------------------------------------
 
 
 def list_labelled_images(folder: str | Path) -> tuple[list[tuple[Path, Path]], int]:
@@ -748,7 +685,7 @@ def save_evaluation_csv(
 
 
 def _csv_number(value: float) -> str:
-    return "" if value != value else f"{value:.4f}"  # NaN -> empty cell
+    return "" if value != value else f"{value:.4f}"
 
 
 def _evaluate_folder_job(
@@ -757,11 +694,7 @@ def _evaluate_folder_job(
     parameters: dict[str, Any],
     models: dict[str, Any],
 ) -> tuple[list[FolderEvaluation], list[tuple[str, Image.Image]]]:
-    """Evaluate a folder with one or more models and draw the hardest images.
-
-    One model: its worst images in a grid. Several: the image with the most
-    errors over all models, once per model. Runs in a worker thread.
-    """
+    """Evaluate a folder with one or more models and draw the hardest images."""
     evaluations = [
         evaluate_folder(info, folder, parameters, models.get(info.name))
         for info in infos
@@ -822,7 +755,7 @@ def folder_details(evaluation: FolderEvaluation, prefix: str = "") -> dict[str, 
 
 
 def _fmt(value: float) -> str:
-    return "–" if value != value else f"{value:.3f}"  # NaN -> dash
+    return "–" if value != value else f"{value:.3f}"
 
 
 def run_details(run: EvaluationRun, prefix: str = "") -> dict[str, Any]:
@@ -851,11 +784,6 @@ def run_details(run: EvaluationRun, prefix: str = "") -> dict[str, Any]:
         f"{run.timing['elapsed_ms']:.0f} ms ({run.timing['device']})"
     )
     return details
-
-
-# ---------------------------------------------------------------------------
-# Dialog
-# ---------------------------------------------------------------------------
 
 
 def ask_blood_cell_parameters(
@@ -904,7 +832,6 @@ def ask_blood_cell_parameters(
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # A. Model ------------------------------------------------------------------------
     model_box = ttk.LabelFrame(main, text="A. Model", padding=10)
     model_box.pack(fill="both", expand=True, pady=(0, 8))
     combo = ttk.Combobox(
@@ -918,7 +845,6 @@ def ask_blood_cell_parameters(
     passport_text = tk.Text(model_box, height=11, width=78, wrap="word", relief="flat")
     passport_text.pack(fill="both", expand=True, pady=(6, 0))
 
-    # B. Image ------------------------------------------------------------------------
     image_box = ttk.LabelFrame(main, text="B. Image or folder", padding=10)
     image_box.pack(fill="x", pady=(0, 8))
     current_radio = ttk.Radiobutton(
@@ -971,7 +897,6 @@ def ask_blood_cell_parameters(
     )
     image_box.columnconfigure(1, weight=1)
 
-    # C. Settings ---------------------------------------------------------------------
     settings = ttk.LabelFrame(main, text="C. Detection settings", padding=10)
     settings.pack(fill="x", pady=(0, 8))
     rows = (
@@ -1000,7 +925,6 @@ def ask_blood_cell_parameters(
     ).pack(side="left", padx=4)
     ttk.Label(border_row, text="px").pack(side="left")
 
-    # D. Display ----------------------------------------------------------------------
     display = ttk.LabelFrame(main, text="D. Display", padding=10)
     display.pack(fill="x", pady=(0, 8))
     checks = (
@@ -1014,7 +938,6 @@ def ask_blood_cell_parameters(
             row=i // 2, column=i % 2, sticky="w", padx=(0, 16)
         )
 
-    # Buttons -------------------------------------------------------------------------
     buttons = ttk.Frame(main)
     buttons.pack(fill="x", pady=(4, 0))
     result: dict[str, Any] | None = None
@@ -1129,11 +1052,6 @@ def ask_blood_cell_parameters(
     dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
     parent.wait_window(dialog)
     return result
-
-
-# ---------------------------------------------------------------------------
-# Tool
-# ---------------------------------------------------------------------------
 
 
 class BloodCellDetectionTool(ForensicsTool):

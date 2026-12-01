@@ -1,6 +1,6 @@
+from pathlib import Path
 import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -77,8 +77,8 @@ class BestImageMatchInDirTests(unittest.TestCase):
             other2_path = folder / "other2.png"
 
             query_img = self._create_textured_image(seed=200)
-            other1_img = self._create_textured_image(seed=200)  # matching image
-            other2_img = self._create_textured_image(seed=300)  # different image
+            other1_img = self._create_textured_image(seed=200)
+            other2_img = self._create_textured_image(seed=300)
 
             query_img.save(query_path)
             other1_img.save(other1_path)
@@ -93,7 +93,6 @@ class BestImageMatchInDirTests(unittest.TestCase):
             )
 
             self.assertIn("path", best)
-            # The query itself must NOT be selected as the match
             self.assertEqual(Path(best["path"]).resolve(), other1_path.resolve())
             self.assertNotEqual(Path(best["path"]).resolve(), query_path.resolve())
             self.assertGreaterEqual(best["n_inliers"], 4)
@@ -164,7 +163,6 @@ class BestImageMatchInDirTests(unittest.TestCase):
             assert result is not None
             self.assertIsNotNone(result.image)
             self.assertEqual(result.image.mode, "RGB")
-            # Result details MUST include the path of the matched image
             self.assertIn("Best match path", result.details)
             self.assertEqual(
                 Path(result.details["Best match path"]).resolve(),

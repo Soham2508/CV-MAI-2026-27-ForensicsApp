@@ -1,12 +1,4 @@
-"""Set 7.2 — Histogram Construction (Bag of Visual Words Stage 2).
-
-Loads a saved visual vocabulary codebook, locks descriptor extraction to the
-codebook's configuration, maps each local feature descriptor to its nearest
-centroid by Euclidean distance, builds K-dimensional visual-word frequency
-histograms (raw or L1/L2 normalised), visualises histograms for test images,
-and batch-exports ``X_train.npy``, ``y_train.npy``, ``X_test.npy``, ``y_test.npy``
-for downstream classifier training.
-"""
+"""Set 7.2 — Histogram Construction (Bag of Visual Words Stage 2)."""
 
 from __future__ import annotations
 
@@ -58,11 +50,7 @@ def assign_descriptors_to_words(
     descriptors: np.ndarray,
     codebook: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Assign each descriptor ``d_i`` to its closest visual-word centroid ``c_j``.
-
-    Computes ``j* = argmin_j ||d_i - c_j||_2`` using Euclidean distance.
-    Returns ``(word_indices, min_distances)``.
-    """
+    """Assign each descriptor ``d_i`` to its closest visual-word centroid ``c_j``."""
     centroids = np.asarray(codebook, dtype=np.float32)
     if centroids.ndim != 2 or len(centroids) == 0:
         raise ValueError("codebook must be a non-empty 2D array of shape (K, D).")
@@ -79,11 +67,6 @@ def assign_descriptors_to_words(
     if not (np.isfinite(descs).all() and np.isfinite(centroids).all()):
         raise ValueError("Descriptors and codebook must contain only finite values.")
 
-    # Pairwise squared Euclidean distances: ||d||^2 + ||c||^2 - 2 d . c^T.
-    # SIFT values are at most 255, so float32 cannot overflow here. With NumPy 2
-    # on macOS, Apple's Accelerate BLAS can leave floating-point flags set and
-    # NumPy then reports spurious divide/overflow/invalid warnings for matmul;
-    # the inputs were checked above, so those warnings are silenced.
     d_sq = np.sum(descs * descs, axis=1, keepdims=True)
     c_sq = np.sum(centroids * centroids, axis=1, keepdims=True).T
     with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
@@ -103,16 +86,7 @@ def assign_descriptors_to_words_soft(
     sigma: float | None = None,
     k_nearest: int | None = 5,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Soft-assign descriptors to visual words using continuous Gaussian kernel weights.
-
-    For each descriptor ``d_i`` and centroid ``c_j``:
-        ``w'_ij = exp(- ||d_i - c_j||_2^2 / (2 * sigma^2))``
-    Optionally restricted to the ``k_nearest`` centroids (all other words receive
-    zero weight). Each descriptor's weights are normalized to sum to 1.0
-    (``sum_j w_ij = 1.0``).
-
-    Returns ``(word_indices, min_distances, soft_weights)``.
-    """
+    """Soft-assign descriptors to visual words with Gaussian kernel weights."""
     centroids = np.asarray(codebook, dtype=np.float32)
     if centroids.ndim != 2 or len(centroids) == 0:
         raise ValueError("codebook must be a non-empty 2D array of shape (K, D).")
@@ -143,17 +117,14 @@ def assign_descriptors_to_words_soft(
     min_sq = sq_dists[np.arange(len(descs)), word_indices][:, None]
     min_dists = np.sqrt(min_sq[:, 0]).astype(np.float32)
 
-    # Determine bandwidth sigma (adaptive mean nearest-centroid distance if None)
     if sigma is None:
         mean_d = float(np.mean(min_dists))
         bandwidth = mean_d if mean_d > 0.0 else 1.0
     else:
         bandwidth = max(float(sigma), 1e-6)
 
-    # Relative squared distances (min_sq subtracted for numerical stability)
     delta_sq = sq_dists - min_sq
 
-    # Localized soft assignment to k_nearest visual words
     if k_nearest is not None and 1 <= k_nearest < k_words:
         top_k_idx = np.argpartition(sq_dists, k_nearest, axis=1)[:, :k_nearest]
         mask = np.zeros_like(sq_dists, dtype=bool)
@@ -185,10 +156,7 @@ def normalize_histograms(
     counts: np.ndarray,
     normalization: str = "l1",
 ) -> np.ndarray:
-    """Normalise each row of an ``(N, K)`` count matrix ('l1', 'l2' or 'none').
-
-    All-zero rows (images without descriptors) stay zero.
-    """
+    """Normalise each row of an ``(N, K)`` count matrix ('l1', 'l2' or 'none')."""
     hist = np.asarray(counts, dtype=np.float32)
     norm_mode = canonical_normalization(normalization)
     if norm_mode == "none":
@@ -285,7 +253,6 @@ def generate_histogram_dataset(
             progress_callback(idx + 1, total_recs)
         img_path = resolve_record_path(rec["path"])
         if not img_path.is_file():
-            # Skipping it would silently shrink the split and skew accuracy.
             raise ValueError(
                 f"Dataset image not found: {img_path}. Check that the dataset "
                 "folder used to build the codebook is available."
@@ -414,11 +381,7 @@ def load_histogram_dataset(
     expected_normalization: str | None = None,
     expected_assignment: str | None = None,
 ) -> dict[str, Any]:
-    """Load saved train/test histogram matrices and verify codebook compatibility.
-
-    Raises ``ValueError`` when the saved matrices were built from another
-    codebook or (if ``expected_normalization`` is given) another normalisation.
-    """
+    """Load saved train/test histogram matrices and verify codebook compatibility."""
     base = resolve_record_path(histograms_or_codebook_dir)
     if base.is_file():
         base = base.parent
@@ -537,7 +500,6 @@ def _draw_histogram_panel(
     ax_hist.set_ylim(0.0, ymax)
     ax_hist.grid(axis="y", linestyle="--", alpha=0.3)
 
-    # Overlay small visual-word patch thumbnails at top-5 active bins (Set 7.2 slide)
     if (
         visual_word_patches is not None
         and len(visual_word_patches) == k_words
@@ -595,11 +557,7 @@ def render_test_histograms_visualization(
 def select_representative_test_records(
     codebook_bundle: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Select one test image record per class from the codebook's test split.
-
-    Without a test split, training images are used and marked with
-    ``"split": "train"`` so they are not presented as held-out images.
-    """
+    """Select one test image record per class from the codebook's test split."""
     meta = codebook_bundle["metadata"]
     test_records: list[dict[str, Any]] = list(meta.get("test_records", []))
     train_records: list[dict[str, Any]] = list(meta.get("train_records", []))
@@ -633,7 +591,6 @@ def ask_histogram_construction_parameters(
     batch_var = tk.BooleanVar(value=True)
     show_assign_var = tk.BooleanVar(value=True)
 
-    # Source mode: "class_overview", "test_split_image", "current_image", "custom_file"
     source_mode_var = tk.StringVar(value="class_overview")
     custom_path_var = tk.StringVar(value="")
 
@@ -644,7 +601,6 @@ def ask_histogram_construction_parameters(
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # Section A: Codebook Selection & Locked Extractor
     cb_frame = ttk.LabelFrame(
         main, text="A. Codebook & Locked Descriptor Extractor", padding=10
     )
@@ -709,7 +665,6 @@ def ask_histogram_construction_parameters(
         row=2, column=0, columnspan=3, sticky="w", pady=(0, 2)
     )
 
-    # Section B: Histogram Assignment & Normalisation Parameters
     param_frame = ttk.LabelFrame(
         main, text="B. Histogram Construction Parameters", padding=10
     )
@@ -778,7 +733,6 @@ def ask_histogram_construction_parameters(
         variable=show_assign_var,
     ).grid(row=3, column=0, columnspan=3, sticky="w", pady=2)
 
-    # Section C: Test Image Visualisation Selection (Set 7.2)
     vis_frame = ttk.LabelFrame(
         main, text="C. Test Image Histogram Visualisation (Set 7.2)", padding=10
     )
@@ -922,12 +876,7 @@ def compute_histogram_outputs(
     list[tuple[str, dict[str, Any]]],
     Image.Image,
 ]:
-    """Build/save the histogram matrices and render the figure (no Tkinter).
-
-    Runs in a worker thread behind ``run_with_progress``. Returns the codebook
-    bundle, the batch output (or ``None``), the visualised samples and the
-    rendered figure.
-    """
+    """Build/save the histogram matrices and render the figure (no Tkinter)."""
     bundle = load_codebook(parameters.get("codebook_dir", find_latest_codebook_dir()))
     norm_mode = canonical_normalization(str(parameters.get("normalization", "l1")))
     assignment = str(parameters.get("assignment", "hard")).strip().lower()
@@ -958,7 +907,6 @@ def compute_histogram_outputs(
             output_dir=parameters.get("output_dir"),
         )
 
-    # Build test image visualisations
     sample_items: list[tuple[str, dict[str, Any]]] = []
     if parameters.get("test_image") is not None:
         h_res = build_histogram(

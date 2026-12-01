@@ -1,4 +1,3 @@
-import math
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -41,7 +40,6 @@ class NormalizedCrossCorrelationThresholdTests(unittest.TestCase):
         self.assertEqual(output.size, image.size)
         self.assertEqual(output.mode, "RGB")
 
-        # The peak match location should have pure red pixels (255, 0, 0)
         output_arr = np.asarray(output)
         red_pixels = (
             (output_arr[..., 0] == 255)

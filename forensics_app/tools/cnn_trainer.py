@@ -1,11 +1,4 @@
-"""Set 8.1 — Train Classification CNN, Save Weights & Model Passport.
-
-Trains either from-scratch CNN architectures (Shallow CNN, Deeper VGG, Complete VGG)
-or ImageNet-pretrained transfer-learning architectures (InceptionV3, ResNet50) using
-local NVIDIA CUDA GPU acceleration when available, then saves ``weights.pt``,
-``passport.json`` (dataset, sample size, class names, preprocessing instructions,
-training history), and ``training_curves.png``.
-"""
+"""Set 8.1 — Train Classification CNN, Save Weights & Model Passport."""
 
 from __future__ import annotations
 
@@ -347,7 +340,6 @@ def train_cnn_model(parameters: dict[str, Any]) -> dict[str, Any]:
 
     pin_mem = device.type == "cuda"
     eff_batch = min(batch_size, len(train_ds))
-    # Avoid trailing batch of size 1 which fails BatchNorm2d in training mode.
     drop_last = len(train_ds) > eff_batch and (len(train_ds) % eff_batch == 1)
     train_loader = DataLoader(
         train_ds,
@@ -565,7 +557,6 @@ def ask_cnn_training_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     main = ttk.Frame(dialog, padding=12)
     main.pack(fill="both", expand=True)
 
-    # 1. Hardware / GPU
     hw_frame = ttk.LabelFrame(
         main, text="1. Compute Device (Local GPU / CPU)", padding=8
     )
@@ -588,7 +579,6 @@ def ask_cnn_training_parameters(parent: tk.Misc) -> dict[str, Any] | None:
 
     dev_combo.bind("<<ComboboxSelected>>", _on_device_change)
 
-    # 2. Dataset
     ds_frame = ttk.LabelFrame(main, text="2. Dataset & Split", padding=8)
     ds_frame.pack(fill="x", pady=(0, 8))
 
@@ -697,7 +687,6 @@ def ask_cnn_training_parameters(parent: tk.Misc) -> dict[str, Any] | None:
         row=3, column=0, columnspan=4, sticky="w", pady=(2, 0)
     )
 
-    # 3. Architecture & Preprocessing
     arch_frame = ttk.LabelFrame(
         main, text="3. CNN Architecture & Preprocessing", padding=8
     )
@@ -749,7 +738,6 @@ def ask_cnn_training_parameters(parent: tk.Misc) -> dict[str, Any] | None:
     )
     chk_freeze.grid(row=2, column=2, columnspan=2, sticky="w", pady=2)
 
-    # 4. Training Hyperparameters & Output
     hp_frame = ttk.LabelFrame(
         main, text="4. Training Hyperparameters & Output Folder", padding=8
     )

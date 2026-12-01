@@ -43,7 +43,6 @@ class MainWindowTests(unittest.TestCase):
     def test_mousewheel_scrolls_when_event_widget_is_inside_sidebar(self) -> None:
         child_button = MagicMock()
         child_button.master = self.window.sidebar_canvas
-        # Even if x_root and y_root are 0 (common quirk on macOS Aqua)
         event = SimpleNamespace(
             widget=child_button, x_root=0, y_root=0, num=None, delta=120
         )
@@ -101,22 +100,21 @@ class Tk9SidebarScrollTests(unittest.TestCase):
     def test_touchpad_delta_decoding(self) -> None:
         self.assertEqual(touchpad_delta_y(5), 5)
         self.assertEqual(touchpad_delta_y(0xFFFF), -1)
-        self.assertEqual(touchpad_delta_y((3 << 16) | 0xFFF6), -10)  # x=3, y=-10
+        self.assertEqual(touchpad_delta_y((3 << 16) | 0xFFF6), -10)
 
     def test_wheel_notch_scrolls_like_tk_widgets(self) -> None:
         event = SimpleNamespace(x_root=100, y_root=100, num=None, delta=-120)
         self.assertEqual(self.window._on_sidebar_mousewheel(event), "break")
-        # -delta / 4 = 30 pixels = 1 unit of 20 px, 10 px kept for later
         self.assertEqual(self.scrolled_units(), 1)
         self.window._on_sidebar_mousewheel(event)
         self.assertEqual(self.scrolled_units(), 3)
 
     def test_touchpad_scroll_accumulates_small_moves(self) -> None:
-        up = (0 << 16) | (-6 & 0xFFFF)  # finger moves up: content scrolls down
+        up = (0 << 16) | (-6 & 0xFFFF)
         for _ in range(3):
             event = SimpleNamespace(x_root=100, y_root=100, delta=up)
             self.assertEqual(self.window._on_sidebar_touchpad(event), "break")
-        self.assertEqual(self.scrolled_units(), 0)  # 18 px: less than a unit
+        self.assertEqual(self.scrolled_units(), 0)
         self.window._on_sidebar_touchpad(
             SimpleNamespace(x_root=100, y_root=100, delta=up)
         )
