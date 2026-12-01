@@ -78,16 +78,21 @@ detector. It also has small sample sets so the tools can be demoed without the
 full datasets. YOLO pretrained weights and CLIP weights are downloaded the first
 time they are used, and those downloads are git-ignored.
 
+A fresh clone includes `models/`, so every tool works out of the box. If a model
+is missing, the app still starts and the tool shows an error. You can then train
+a replacement with the matching trainer tool or notebook, or browse to a model
+somewhere else.
+
 `datasets/` is **not committed**. Put each dataset where the tools expect it:
 
-| Path | Used by | Source |
-| --- | --- | --- |
-| `datasets/cifar10/` | CNN tools | downloaded automatically by torchvision |
-| `datasets/lfw_faces/` | Eigenface trainer | exported from scikit-learn's `fetch_lfw_people` |
-| `datasets/Caltech_101_subset/` | Visual Vocabulary tools | course-provided Caltech-101 subset |
-| `datasets/blood_cell/` | `notebooks/train_yolo.ipynb`, Blood Cell Detection | [Roboflow blood-cell dataset](https://universe.roboflow.com/tumor-4iauk/blood-cell-st9na) (CC BY 4.0), COCO and YOLO exports |
-| `datasets/tray/TrayDataset/` | `notebooks/train_unet.ipynb`, UNet Segmentation | unzip the course's `TrayDataset.zip` into `datasets/tray/` |
-| `datasets/clip_eval/` | CLIP folder evaluation (default folder) | `python scripts/build_clip_eval_set.py`, using the Python version of CIFAR-10 in `datasets/cifar10/cifar-10-batches-py/` |
+| Path | Used by |
+| --- | --- |
+| `datasets/cifar10/` | CNN tools (downloaded automatically by torchvision) |
+| `datasets/lfw_faces/` | Eigenface trainer |
+| `datasets/Caltech_101_subset/` | Visual Vocabulary tools |
+| `datasets/blood_cell/` | `notebooks/train_yolo.ipynb`, Blood Cell Detection |
+| `datasets/tray/TrayDataset/` | `notebooks/train_unet.ipynb`, UNet Segmentation |
+| `datasets/clip_eval/` | CLIP folder evaluation (build it with `python scripts/build_clip_eval_set.py`) |
 
 ## Development
 
