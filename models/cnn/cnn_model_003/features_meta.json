@@ -1,0 +1,26 @@
+{
+  "created_at": "2026-11-24T16:46:13+00:00",
+  "model_id": "e0e2500e0607",
+  "model_name": "cnn_model_003",
+  "arch_key": "inception_v3",
+  "layer_name": "custom_dense",
+  "dataset_name": "CIFAR-10",
+  "split": "test",
+  "num_samples": 500,
+  "feature_dim": 1024,
+  "class_names": [
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck"
+  ],
+  "device_used": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "extraction_time_ms": 6227.07,
+  "features_file": "models/cnn/cnn_model_003/features_test.npz"
+}
